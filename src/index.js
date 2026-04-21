@@ -29,7 +29,11 @@ const api = {
   setIterationLimit: setMax,
 
   // 轨道输入归一化。
+  DEFAULT_MAX_TRANSITS: core.DEFAULT_MAX_TRANSITS,
   normalizeOrbitSource: core.normalizeOrbitSource,
+  parseOrbitMetadata: core.parseOrbitMetadata,
+  parseOrbitElements: core.parseOrbitElements,
+  parseTle: core.parseTle,
   fromTle: core.fromTle,
   fromJsonGp: core.fromJsonGp,
   fromOmmXml: core.fromOmmXml,
@@ -44,12 +48,15 @@ const api = {
   // 过境与可见性。
   findTransits: core.findTransits,
   transits: core.findTransits,
+  findTransitsDebug: core.findTransitsDebug,
 
   transitSegment: core.transitSegment,
   getTransitSegment: core.transitSegment,
 
   visibilityWindows: core.visibilityWindows,
   getVisibilityWindows: core.visibilityWindows,
+  groundVisibilityWindows: core.groundVisibilityWindows,
+  getGroundVisibilityWindows: core.groundVisibilityWindows,
 
   satelliteVisibilityWindows: core.satelliteVisibilityWindows,
   getSatelliteVisibilityWindows: core.satelliteVisibilityWindows,
@@ -64,4 +71,3 @@ const api = {
 };
 
 module.exports = api;
-module.exports.default = api;

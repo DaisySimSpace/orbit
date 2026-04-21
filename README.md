@@ -7,7 +7,7 @@
 The v3 redesign focuses on three things:
 
 - keep the 2.0 public API available through compatibility aliases
-- normalize orbit inputs so TLE, OMM XML, and JSON GP all share one entry path
+- normalize orbit inputs so TLE, OMM XML, OMM KVN, CSV, and JSON GP all share one entry path
 - lean on `satellite.js` for the core orbital math instead of maintaining a separate propagation engine
 
 ## What this package does
@@ -16,8 +16,9 @@ The v3 redesign focuses on three things:
 - sample ephemeris over a time window
 - predict transits and visibility windows for a ground observer
 - estimate orbital period from an orbit source or a Cartesian radius
-- accept TLE, OMM XML, JSON GP, or already-parsed `satrec`-like input
+- accept TLE/2LE/3LE, OMM XML, OMM KVN, CSV, JSON GP, or already-parsed `satrec`-like input
 - preserve 2.0 names while offering clearer v3 method names
+- expose normalized orbit metadata and mean elements for TLE and OMM-family inputs
 
 ## Quick Start
 
@@ -28,16 +29,17 @@ npm install jspredict-dc
 ```js
 const jspredict = require('jspredict-dc');
 
-const tle = `STARLINK-1008
-1 44714U 19074B   26109.91670139  .01912102  00000+0  47462-1 0  9994
-2 44714  53.1550 346.4090 0001914  94.7468 310.9927 15.36899644  5865`;
+const tle = `ISS (ZARYA)
+1 25544U 98067A   26111.20666667  .00010600  00000+0  19000-3 0  9990
+2 25544  51.6416 160.4574 0004684  38.4897 102.1035 15.50271675444743`;
 
 const observer = [39.9042, 116.4074, 0.05];
 const time = new Date('2026-04-20T08:27:14Z');
 
 const observation = jspredict.observeAt(tle, observer, time);
 const ephemeris = jspredict.ephemeris(tle, observer, time, new Date('2026-04-20T09:27:14Z'), { minutes: 5 });
-const transits = jspredict.findTransits(tle, observer, time, new Date('2026-04-21T08:27:14Z'));
+const transits = jspredict.findTransits(tle, observer, time, new Date('2026-04-23T08:27:14Z'), 0);
+const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04-23T08:27:14Z'), 0, 20, { scanStepMs: { minutes: 1 } });
 ```
 
 ## Demo and homepage
@@ -82,14 +84,22 @@ The demo is a Cesium-based verification page. It includes:
 
 `jspredict-dc` accepts:
 
-- TLE strings
+- TLE strings, including `2LE` and `3LE`
 - OMM XML strings
-- JSON GP objects or JSON strings
+- OMM KVN strings
+- single-record CSV strings
+- JSON GP objects
+- JSON strings, including CelesTrak single-record arrays
 - prebuilt `satrec` objects
+
+Current compatibility target for CelesTrak "Obtain GP Data" is single-record payloads. Multi-record catalog feeds are not yet exposed as a batch parsing API.
 
 Recommended v3 helpers:
 
 - `normalizeOrbitSource(source)`
+- `parseOrbitMetadata(source)`
+- `parseOrbitElements(source)`
+- `parseTle(source)`
 - `fromTle(line1, line2)`
 - `fromJsonGp(record)`
 - `fromOmmXml(xml)`
@@ -102,6 +112,7 @@ Recommended v3 helpers:
 - `getPositionByTime(...)` legacy alias
 
 Returns a single observation result at one UTC instant. When an observer location is provided, the result also includes azimuth, elevation, range, and doppler.
+`observerLocation` object input also supports `altMeters` / `altitudeMeters` / `heightMeters`.
 
 ### Ephemeris
 
@@ -114,15 +125,19 @@ Generates repeated observations across a time window.
 
 - `findTransits(source, observerLocation, start, end, minElevation?, maxTransits?)`
 - `transits(...)` legacy alias
+- `findTransitsDebug(source, observerLocation, start, end, minElevation?, maxTransits?, options?)`
 - `transitSegment(source, observerLocation, start, end)`
 - `getTransitSegment(...)` legacy alias
 
 Finds visible passes for a ground observer.
+`findTransitsDebug` returns both passes and diagnostics such as scan step, max elevation in the window, and near-horizon timestamps.
 
 ### Visibility windows
 
 - `visibilityWindows(source, observerLocation, start, end)`
 - `getVisibilityWindows(...)` legacy alias
+- `groundVisibilityWindows(source, observerLocation, start, end)`
+- `getGroundVisibilityWindows(...)` alias
 - `satelliteVisibilityWindows(source1, source2, start, end, stepSeconds?)`
 - `getSatelliteVisibilityWindows(...)` legacy alias
 
@@ -146,12 +161,17 @@ Estimates orbital period from the input orbit or from a Cartesian radius.
 - `setDebugIntervalLogging(open)` legacy alias
 
 These functions control the iterative search behavior and the optional debug logging.
+`findTransits` and `findTransitsDebug` use `DEFAULT_MAX_TRANSITS = 100` unless you pass an explicit value. For multi-day windows, dense LEO scenarios, or `minElevation=0`, pass a larger number explicitly.
 
 ## All exported APIs
 
 | API | Description |
 | --- | --- |
+| `DEFAULT_MAX_TRANSITS` | Default cap used by `findTransits` and `findTransitsDebug` when `maxTransits` is omitted. |
 | `normalizeOrbitSource(source)` | Normalize any supported orbit input into a standard internal source. |
+| `parseOrbitMetadata(source)` | Return normalized identity, epoch, orbital elements, and derived orbit-class metadata. |
+| `parseOrbitElements(source)` | Return only the normalized orbital-element fields. |
+| `parseTle(source)` | Parse TLE-specific metadata such as NORAD ID, international designator, epoch, and revolutions at epoch. |
 | `fromTle(line1, line2)` | Build a normalized source from a TLE pair. |
 | `fromJsonGp(record)` | Build a normalized source from a JSON GP object. |
 | `fromOmmXml(xml)` | Build a normalized source from OMM XML. |
@@ -161,10 +181,13 @@ These functions control the iterative search behavior and the optional debug log
 | `getEphemeris(...)` | 2.0 compatibility alias of `ephemeris`. |
 | `findTransits(...)` | Search visible passes over a time span. |
 | `transits(...)` | 2.0 compatibility alias of `findTransits`. |
+| `findTransitsDebug(...)` | Search passes and return diagnostics for no-pass troubleshooting. |
 | `transitSegment(...)` | Find a single pass segment within a window. |
 | `getTransitSegment(...)` | 2.0 compatibility alias of `transitSegment`. |
 | `visibilityWindows(...)` | Return observer visibility windows as `[startMs, endMs]` pairs. |
 | `getVisibilityWindows(...)` | 2.0 compatibility alias of `visibilityWindows`. |
+| `groundVisibilityWindows(...)` | Explicitly named observer visibility windows API (same behavior as `visibilityWindows`). |
+| `getGroundVisibilityWindows(...)` | Alias of `groundVisibilityWindows`. |
 | `satelliteVisibilityWindows(...)` | Return mutual visibility windows between two satellites. |
 | `getSatelliteVisibilityWindows(...)` | 2.0 compatibility alias of `satelliteVisibilityWindows`. |
 | `orbitalPeriodFromOrbitSource(source)` | Estimate orbital period from any supported orbit source. |
@@ -194,7 +217,20 @@ const current = jspredict.observeAt(tle, observer, new Date('2026-04-20T08:27:14
 const samples = jspredict.ephemeris(tle, observer, start, end, { minutes: 5 });
 const passes = jspredict.findTransits(tle, observer, start, end, 0, 5);
 const windows = jspredict.visibilityWindows(tle, observer, start, end);
+const metadata = jspredict.parseOrbitMetadata(tle);
+const elements = jspredict.parseOrbitElements(tle);
 ```
+
+## Format coverage
+
+The repository test suite verifies that these single-record CelesTrak GP payload styles can all be normalized, parsed, and propagated:
+
+- `TLE` / `3LE`
+- `2LE`
+- `OMM XML`
+- `OMM KVN`
+- `JSON` single-record array payload
+- `CSV`
 
 ## Dependencies
 

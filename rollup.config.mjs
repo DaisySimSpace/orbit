@@ -10,7 +10,7 @@ export default [
     input: 'src/index.js',
     output: [
       {
-        file: 'dist/jspredict-dc.esm.js',
+        file: 'dist/jspredict-dc.esm.mjs',
         format: 'esm',
         sourcemap: true,
       },
@@ -18,7 +18,7 @@ export default [
         file: 'dist/jspredict-dc.cjs.js',
         format: 'cjs',
         sourcemap: true,
-        exports: 'default'
+        exports: 'named'
       },
       {
         file: 'dist/jspredict-dc.umd.js',

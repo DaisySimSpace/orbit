@@ -6,6 +6,9 @@ const {
   msPerDay,
 } = require('./constants');
 
+const observerWarningCache = new Set();
+const DEFAULT_MAX_TRANSITS = 100;
+
 // 将输入值判断为普通对象，避免把数组、Date 或其它宿主对象误当成结构化配置。
 function isPlainObject(value) {
   return Boolean(value) && Object.prototype.toString.call(value) === '[object Object]';
@@ -104,6 +107,84 @@ function toDurationMs(interval, fallbackMs = 60 * 1000) {
   throw new Error('Invalid interval value');
 }
 
+function observerWarning(message, key) {
+  if (observerWarningCache.has(key)) {
+    return;
+  }
+  observerWarningCache.add(key);
+  console.warn(`[jspredict-dc] ${message}`);
+}
+
+function normalizeObserverAltitudeKm(rawAltitude, apiName = 'observerLocation') {
+  const altitude = Number(rawAltitude);
+  ensureFiniteObserverValue(altitude, 'altitude');
+
+  // 对数组等无单位输入做轻量推断：常见误用是把米值直接传到 km 字段。
+  if (Math.abs(altitude) > 200) {
+    const converted = altitude / 1000;
+    observerWarning(
+      `${apiName}: altitude=${altitude} was interpreted as meters and converted to ${converted} km.`,
+      `${apiName}|alt-auto-meter-convert|${altitude}`,
+    );
+    return converted;
+  }
+
+  return altitude;
+}
+
+function ensureFiniteObserverValue(value, fieldName) {
+  if (!Number.isFinite(value)) {
+    throw new Error(`Observer ${fieldName} must be a finite number`);
+  }
+}
+
+function warnObserverSuspiciousInput(observer, apiName) {
+  const [latitude, longitude, altitude] = observer;
+  const prefix = `${apiName} observerLocation`;
+
+  if (Math.abs(latitude) > 90) {
+    observerWarning(
+      `${prefix}: latitude=${latitude} is outside [-90, 90]. You may have passed [lon, lat, alt] instead of [lat, lon, alt].`,
+      `${apiName}|lat-out-of-range|${latitude}|${longitude}`,
+    );
+  }
+
+  if (Math.abs(longitude) > 180) {
+    observerWarning(
+      `${prefix}: longitude=${longitude} is outside [-180, 180].`,
+      `${apiName}|lon-out-of-range|${longitude}`,
+    );
+  }
+
+  if (Math.abs(latitude) > 90 && Math.abs(longitude) <= 90) {
+    observerWarning(
+      `${prefix}: value pattern strongly suggests [lon, lat, alt] was provided.`,
+      `${apiName}|swapped-lat-lon|${latitude}|${longitude}`,
+    );
+  }
+
+  if (altitude > 20) {
+    observerWarning(
+      `${prefix}: altitude=${altitude} km is unusually high for a ground observer. Check that altitude is provided in kilometers.`,
+      `${apiName}|alt-high|${altitude}`,
+    );
+  }
+
+  if (altitude > 100) {
+    observerWarning(
+      `${prefix}: altitude=${altitude} km is likely not a ground-observer altitude. Unit may be meters instead of kilometers.`,
+      `${apiName}|alt-very-high|${altitude}`,
+    );
+  }
+
+  if (altitude < -1) {
+    observerWarning(
+      `${prefix}: altitude=${altitude} km is below a typical ground range. Check unit and sign.`,
+      `${apiName}|alt-low|${altitude}`,
+    );
+  }
+}
+
 // 统一观察者输入，支持数组和对象两种写法，最终都返回 [lat, lon, alt]。
 function normalizeObserverLocation(observerLocation) {
   if (observerLocation == null) {
@@ -114,23 +195,41 @@ function normalizeObserverLocation(observerLocation) {
     if (observerLocation.length < 3) {
       throw new Error('Observer location must contain latitude, longitude, and altitude');
     }
-    return [
+    const normalized = [
       Number(observerLocation[0]),
       Number(observerLocation[1]),
-      Number(observerLocation[2]),
+      normalizeObserverAltitudeKm(observerLocation[2]),
     ];
+    ensureFiniteObserverValue(normalized[0], 'latitude');
+    ensureFiniteObserverValue(normalized[1], 'longitude');
+    ensureFiniteObserverValue(normalized[2], 'altitude');
+    return normalized;
   }
 
   if (isPlainObject(observerLocation)) {
     const latitude = observerLocation.latitude ?? observerLocation.lat;
     const longitude = observerLocation.longitude ?? observerLocation.lon ?? observerLocation.lng;
-    const altitude = observerLocation.altitude ?? observerLocation.height ?? observerLocation.alt;
+    const altitudeMeters = observerLocation.altMeters ?? observerLocation.altitudeMeters ?? observerLocation.heightMeters;
+    const altitude = altitudeMeters == null
+      ? (observerLocation.altitude ?? observerLocation.height ?? observerLocation.alt)
+      : Number(altitudeMeters) / 1000;
 
     if ([latitude, longitude, altitude].some((value) => value == null)) {
       throw new Error('Observer location object must expose latitude, longitude, and altitude');
     }
 
-    return [Number(latitude), Number(longitude), Number(altitude)];
+    if (altitudeMeters != null) {
+      observerWarning(
+        `observerLocation: altMeters=${altitudeMeters} converted to ${(Number(altitudeMeters) / 1000)} km.`,
+        `observerLocation|alt-meters-field|${altitudeMeters}`,
+      );
+    }
+
+    const normalized = [Number(latitude), Number(longitude), normalizeObserverAltitudeKm(altitude)];
+    ensureFiniteObserverValue(normalized[0], 'latitude');
+    ensureFiniteObserverValue(normalized[1], 'longitude');
+    ensureFiniteObserverValue(normalized[2], 'altitude');
+    return normalized;
   }
 
   throw new Error('Unsupported observer location format');
@@ -142,6 +241,7 @@ function requireObserverLocation(observerLocation, apiName) {
   if (!normalized) {
     throw new Error(`${apiName} requires observerLocation`);
   }
+  warnObserverSuspiciousInput(normalized, apiName);
   return normalized;
 }
 
@@ -181,6 +281,18 @@ function looksLikeJson(text) {
   return /^\s*[{[]/.test(text);
 }
 
+function looksLikeCsv(text) {
+  const lines = splitOrbitLines(text);
+  if (lines.length < 2) {
+    return false;
+  }
+  return lines[0].includes(',') && /(OBJECT_NAME|NORAD_CAT_ID|EPOCH)/.test(lines[0]);
+}
+
+function looksLikeKvn(text) {
+  return /^\s*[A-Z0-9_]+\s*=\s*/m.test(text);
+}
+
 // 提取 XML 中某个标签的文本值，同时兼容带命名空间前缀的字段。
 function extractXmlTag(xml, tagName) {
   const escaped = tagName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -203,11 +315,25 @@ function extractXmlTag(xml, tagName) {
 function normalizeOmmRecord(record) {
   const omm = {};
   const keys = [
+    'CCSDS_OMM_VERS',
+    'COMMENT',
+    'CLASSIFICATION',
     'OBJECT_NAME',
     'OBJECT_ID',
+    'OBJECT_TYPE',
+    'COUNTRY_CODE',
+    'LAUNCH_DATE',
+    'SITE',
+    'DECAY_DATE',
+    'FILE',
+    'GP_ID',
     'CENTER_NAME',
     'REF_FRAME',
+    'REF_FRAME_EPOCH',
     'TIME_SYSTEM',
+    'MEAN_ELEMENT_THEORY',
+    'CREATION_DATE',
+    'ORIGINATOR',
     'MEAN_MOTION',
     'ECCENTRICITY',
     'INCLINATION',
@@ -243,11 +369,25 @@ function normalizeOmmRecord(record) {
 function parseOmmXml(xml) {
   const omm = {};
   const fields = [
+    'CCSDS_OMM_VERS',
+    'COMMENT',
+    'CLASSIFICATION',
     'OBJECT_NAME',
     'OBJECT_ID',
+    'OBJECT_TYPE',
+    'COUNTRY_CODE',
+    'LAUNCH_DATE',
+    'SITE',
+    'DECAY_DATE',
+    'FILE',
+    'GP_ID',
     'CENTER_NAME',
     'REF_FRAME',
+    'REF_FRAME_EPOCH',
     'TIME_SYSTEM',
+    'MEAN_ELEMENT_THEORY',
+    'CREATION_DATE',
+    'ORIGINATOR',
     'MEAN_MOTION',
     'ECCENTRICITY',
     'INCLINATION',
@@ -282,6 +422,42 @@ function parseOmmXml(xml) {
   return normalizeOmmRecord(omm);
 }
 
+function parseCsvRecord(text) {
+  const lines = splitOrbitLines(text);
+  if (lines.length < 2) {
+    throw new Error('Invalid CSV orbit source');
+  }
+
+  const headers = lines[0].split(',').map((part) => part.trim());
+  const values = lines[1].split(',').map((part) => part.trim());
+  const record = {};
+
+  headers.forEach((header, index) => {
+    if (!header) {
+      return;
+    }
+    record[header] = values[index] ?? '';
+  });
+
+  return normalizeOmmRecord(record);
+}
+
+function parseKvnRecord(text) {
+  const record = {};
+  const lines = text.replace(/\r/g, '\n').split('\n');
+
+  for (const line of lines) {
+    const match = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (!match) {
+      continue;
+    }
+    const [, key, value] = match;
+    record[key] = value;
+  }
+
+  return normalizeOmmRecord(record);
+}
+
 // 把用户传入的任意轨道源写法统一成内部标准结构，后续只处理少数几种分支。
 function parseOrbitSource(source) {
   if (source && typeof source === 'object' && source.kind === 'satrec' && source.satrec) {
@@ -295,6 +471,7 @@ function parseOrbitSource(source) {
     return {
       kind: 'tle',
       tle: {
+        name: source.tle.name ? String(source.tle.name).trim() : undefined,
         line1: String(source.tle.line1).trim(),
         line2: String(source.tle.line2).trim(),
       },
@@ -332,10 +509,32 @@ function parseOrbitSource(source) {
     if (looksLikeJson(text)) {
       try {
         const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) {
+          if (parsed.length !== 1) {
+            throw new Error('JSON orbit source must contain exactly one record');
+          }
+          return parseOrbitSource(parsed[0]);
+        }
         return parseOrbitSource(parsed);
       } catch (error) {
         throw new Error(`Invalid JSON orbit source: ${error.message}`);
       }
+    }
+
+    if (looksLikeCsv(text)) {
+      return {
+        kind: 'omm',
+        source: text,
+        omm: parseCsvRecord(text),
+      };
+    }
+
+    if (looksLikeKvn(text)) {
+      return {
+        kind: 'omm',
+        source: text,
+        omm: parseKvnRecord(text),
+      };
     }
 
     const lines = splitOrbitLines(text);
@@ -355,6 +554,7 @@ function parseOrbitSource(source) {
         kind: 'tle',
         source: text,
         tle: {
+          name: lines[0],
           line1: lines[lines.length - 2],
           line2: lines[lines.length - 1],
         },
@@ -365,7 +565,10 @@ function parseOrbitSource(source) {
   }
 
   if (Array.isArray(source)) {
-    throw new Error('Orbit source cannot be an array');
+    if (source.length !== 1) {
+      throw new Error('Orbit source array must contain exactly one record');
+    }
+    return parseOrbitSource(source[0]);
   }
 
   if (isPlainObject(source)) {
@@ -373,6 +576,7 @@ function parseOrbitSource(source) {
       return {
         kind: 'tle',
         tle: {
+          name: source.name ? String(source.name).trim() : undefined,
           line1: String(source.line1).trim(),
           line2: String(source.line2).trim(),
         },
@@ -387,6 +591,7 @@ function parseOrbitSource(source) {
       return {
         kind: 'tle',
         tle: {
+          name: source.name ? String(source.name).trim() : undefined,
           line1: String(source.line1).trim(),
           line2: String(source.line2).trim(),
         },
@@ -451,6 +656,313 @@ function satrecEpochMillis(satrec) {
   }
 
   return NaN;
+}
+
+function toFiniteNumberOrNull(value) {
+  if (value == null || value === '') {
+    return null;
+  }
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : null;
+}
+
+function toTrimmedStringOrNull(value) {
+  if (value == null) {
+    return null;
+  }
+  const text = String(value).trim();
+  return text ? text : null;
+}
+
+function toIsoStringOrNull(value) {
+  if (value == null || value === '') {
+    return null;
+  }
+
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+
+  const text = String(value).trim();
+  if (!text) {
+    return null;
+  }
+  const normalizedText = /(?:Z|[+\-]\d{2}:\d{2})$/i.test(text) ? text : `${text}Z`;
+  const parsed = new Date(normalizedText);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+function formatInternationalDesignator(rawDesignator) {
+  const compact = toTrimmedStringOrNull(rawDesignator);
+  if (!compact) {
+    return null;
+  }
+
+  if (/^\d{4}-\d{3}[A-Z]+$/i.test(compact)) {
+    return compact.toUpperCase();
+  }
+
+  const match = /^(\d{2})(\d{3})([A-Z]+)$/i.exec(compact.replace(/\s+/g, ''));
+  if (!match) {
+    return compact.toUpperCase();
+  }
+
+  const shortYear = Number(match[1]);
+  const fullYear = shortYear < 57 ? 2000 + shortYear : 1900 + shortYear;
+  return `${fullYear}-${match[2]}${match[3].toUpperCase()}`;
+}
+
+function parseInternationalDesignator(designator) {
+  const canonical = formatInternationalDesignator(designator);
+  if (!canonical) {
+    return {
+      internationalDesignator: null,
+      launchYear: null,
+      launchNumberOfYear: null,
+      launchPiece: null,
+    };
+  }
+
+  const match = /^(\d{4})-(\d{3})([A-Z]+)$/.exec(canonical);
+  if (!match) {
+    return {
+      internationalDesignator: canonical,
+      launchYear: null,
+      launchNumberOfYear: null,
+      launchPiece: null,
+    };
+  }
+
+  return {
+    internationalDesignator: canonical,
+    launchYear: Number(match[1]),
+    launchNumberOfYear: Number(match[2]),
+    launchPiece: match[3],
+  };
+}
+
+function classifyOrbit(semiMajorAxisKm, eccentricity) {
+  if (!Number.isFinite(semiMajorAxisKm) || semiMajorAxisKm <= 0) {
+    return null;
+  }
+
+  const e = Number.isFinite(eccentricity) ? eccentricity : 0;
+  const perigeeAltitudeKm = semiMajorAxisKm * (1 - e) - earthRadiusKm;
+  const apogeeAltitudeKm = semiMajorAxisKm * (1 + e) - earthRadiusKm;
+
+  if (Math.abs(semiMajorAxisKm - 42164) < 2000 && e < 0.1) {
+    return 'GEO';
+  }
+
+  if (apogeeAltitudeKm < 2000) {
+    return 'LEO';
+  }
+
+  if (apogeeAltitudeKm < 35786) {
+    return 'MEO';
+  }
+
+  if (perigeeAltitudeKm < 2000 && apogeeAltitudeKm >= 35786) {
+    return 'HEO';
+  }
+
+  return 'DEEP_SPACE';
+}
+
+function parseTleMetadata(tle, satrec) {
+  const line1 = tle.line1;
+  const line2 = tle.line2;
+  const epochMs = satrecEpochMillis(satrec);
+  const epoch = Number.isFinite(epochMs) ? new Date(epochMs).toISOString() : null;
+  const designatorInfo = parseInternationalDesignator(line1.substring(9, 17));
+  const meanMotion = toFiniteNumberOrNull(line2.substring(52, 63));
+  const eccentricity = toFiniteNumberOrNull(`0.${line2.substring(26, 33).replace(/\s/g, '0')}`);
+  const orbitalPeriodSeconds = Number.isFinite(meanMotion) && meanMotion > 0
+    ? 86400 / meanMotion
+    : null;
+  const semiMajorAxisKm = Number.isFinite(satrec.a) ? satrec.a * earthRadiusKm : null;
+
+  return {
+    format: 'tle',
+    name: toTrimmedStringOrNull(tle.name),
+    noradCatalogNumber: toTrimmedStringOrNull(line1.substring(2, 7)),
+    classification: toTrimmedStringOrNull(line1.substring(7, 8)),
+    ...designatorInfo,
+    centerName: 'EARTH',
+    referenceFrame: 'TEME',
+    timeSystem: 'UTC',
+    meanElementTheory: 'SGP4',
+    epoch,
+    epochMs: Number.isFinite(epochMs) ? epochMs : null,
+    epochYear: Number.isFinite(satrec.epochyr) ? (satrec.epochyr < 57 ? 2000 + satrec.epochyr : 1900 + satrec.epochyr) : null,
+    epochDayOfYear: Number.isFinite(satrec.epochdays) ? satrec.epochdays : null,
+    meanMotion,
+    meanMotionFirstDerivative: Number.isFinite(satrec.ndot) ? satrec.ndot : null,
+    meanMotionSecondDerivative: Number.isFinite(satrec.nddot) ? satrec.nddot : null,
+    bstar: Number.isFinite(satrec.bstar) ? satrec.bstar : null,
+    inclination: toFiniteNumberOrNull(line2.substring(8, 16)),
+    rightAscensionOfAscendingNode: toFiniteNumberOrNull(line2.substring(17, 25)),
+    eccentricity,
+    argumentOfPerigee: toFiniteNumberOrNull(line2.substring(34, 42)),
+    meanAnomaly: toFiniteNumberOrNull(line2.substring(43, 51)),
+    ephemerisType: toTrimmedStringOrNull(line1.substring(62, 63)),
+    elementSetNumber: toFiniteNumberOrNull(line1.substring(64, 68)),
+    revolutionNumberAtEpoch: toFiniteNumberOrNull(line2.substring(63, 68)),
+    semiMajorAxisKm,
+    orbitalPeriodSeconds,
+    orbitClass: classifyOrbit(semiMajorAxisKm, eccentricity),
+    isDeepSpace: Boolean(Number.isFinite(orbitalPeriodSeconds) && orbitalPeriodSeconds >= 225 * 60),
+    raw: {
+      line0: toTrimmedStringOrNull(tle.name),
+      line1,
+      line2,
+    },
+  };
+}
+
+function parseOmmMetadata(omm, satrec) {
+  const epoch = toIsoStringOrNull(omm.EPOCH);
+  const epochDate = epoch ? new Date(epoch) : null;
+  const epochMs = epochDate ? epochDate.getTime() : null;
+  const designatorInfo = parseInternationalDesignator(omm.OBJECT_ID);
+  const meanMotion = toFiniteNumberOrNull(omm.MEAN_MOTION);
+  const eccentricity = toFiniteNumberOrNull(omm.ECCENTRICITY);
+  const orbitalPeriodSeconds = Number.isFinite(meanMotion) && meanMotion > 0
+    ? 86400 / meanMotion
+    : null;
+  const semiMajorAxisKm = Number.isFinite(satrec.a) ? satrec.a * earthRadiusKm : null;
+
+  return {
+    format: 'omm',
+    name: toTrimmedStringOrNull(omm.OBJECT_NAME),
+    noradCatalogNumber: toTrimmedStringOrNull(omm.NORAD_CAT_ID),
+    classification: toTrimmedStringOrNull(omm.CLASSIFICATION_TYPE ?? omm.CLASSIFICATION),
+    ...designatorInfo,
+    objectType: toTrimmedStringOrNull(omm.OBJECT_TYPE),
+    countryCode: toTrimmedStringOrNull(omm.COUNTRY_CODE),
+    launchDate: toIsoStringOrNull(omm.LAUNCH_DATE),
+    decayDate: toIsoStringOrNull(omm.DECAY_DATE),
+    centerName: toTrimmedStringOrNull(omm.CENTER_NAME) ?? 'EARTH',
+    referenceFrame: toTrimmedStringOrNull(omm.REF_FRAME) ?? 'TEME',
+    referenceFrameEpoch: toIsoStringOrNull(omm.REF_FRAME_EPOCH),
+    timeSystem: toTrimmedStringOrNull(omm.TIME_SYSTEM) ?? 'UTC',
+    meanElementTheory: toTrimmedStringOrNull(omm.MEAN_ELEMENT_THEORY),
+    creationDate: toIsoStringOrNull(omm.CREATION_DATE),
+    originator: toTrimmedStringOrNull(omm.ORIGINATOR),
+    comment: toTrimmedStringOrNull(omm.COMMENT),
+    epoch,
+    epochMs,
+    epochYear: epochDate ? epochDate.getUTCFullYear() : null,
+    epochDayOfYear: epochDate ? ((epochMs - Date.UTC(epochDate.getUTCFullYear(), 0, 1)) / msPerDay) + 1 : null,
+    meanMotion,
+    meanMotionFirstDerivative: toFiniteNumberOrNull(omm.MEAN_MOTION_DOT),
+    meanMotionSecondDerivative: toFiniteNumberOrNull(omm.MEAN_MOTION_DDOT),
+    bstar: toFiniteNumberOrNull(omm.BSTAR),
+    inclination: toFiniteNumberOrNull(omm.INCLINATION),
+    rightAscensionOfAscendingNode: toFiniteNumberOrNull(omm.RA_OF_ASC_NODE),
+    eccentricity,
+    argumentOfPerigee: toFiniteNumberOrNull(omm.ARG_OF_PERICENTER),
+    meanAnomaly: toFiniteNumberOrNull(omm.MEAN_ANOMALY),
+    ephemerisType: toTrimmedStringOrNull(omm.EPHEMERIS_TYPE),
+    elementSetNumber: toFiniteNumberOrNull(omm.ELEMENT_SET_NO),
+    revolutionNumberAtEpoch: toFiniteNumberOrNull(omm.REV_AT_EPOCH),
+    semiMajorAxisKm,
+    orbitalPeriodSeconds,
+    orbitClass: classifyOrbit(semiMajorAxisKm, eccentricity),
+    isDeepSpace: Boolean(Number.isFinite(orbitalPeriodSeconds) && orbitalPeriodSeconds >= 225 * 60),
+    raw: { ...omm },
+  };
+}
+
+function parseSatrecMetadata(satrec) {
+  const epochMs = satrecEpochMillis(satrec);
+  const epoch = Number.isFinite(epochMs) ? new Date(epochMs).toISOString() : null;
+  const semiMajorAxisKm = Number.isFinite(satrec.a) ? satrec.a * earthRadiusKm : null;
+  const meanMotion = Number.isFinite(satrec.no) ? satrec.no * 1440 / (2 * Math.PI) : null;
+  const eccentricity = Number.isFinite(satrec.ecco) ? satrec.ecco : null;
+  const orbitalPeriodSeconds = Number.isFinite(meanMotion) && meanMotion > 0 ? 86400 / meanMotion : null;
+
+  return {
+    format: 'satrec',
+    name: null,
+    noradCatalogNumber: toTrimmedStringOrNull(satrec.satnum),
+    classification: null,
+    internationalDesignator: null,
+    launchYear: null,
+    launchNumberOfYear: null,
+    launchPiece: null,
+    centerName: 'EARTH',
+    referenceFrame: 'TEME',
+    timeSystem: 'UTC',
+    meanElementTheory: 'SGP4',
+    epoch,
+    epochMs: Number.isFinite(epochMs) ? epochMs : null,
+    epochYear: Number.isFinite(satrec.epochyr) ? (satrec.epochyr < 57 ? 2000 + satrec.epochyr : 1900 + satrec.epochyr) : null,
+    epochDayOfYear: Number.isFinite(satrec.epochdays) ? satrec.epochdays : null,
+    meanMotion,
+    meanMotionFirstDerivative: Number.isFinite(satrec.ndot) ? satrec.ndot : null,
+    meanMotionSecondDerivative: Number.isFinite(satrec.nddot) ? satrec.nddot : null,
+    bstar: Number.isFinite(satrec.bstar) ? satrec.bstar : null,
+    inclination: Number.isFinite(satrec.inclo) ? satrec.inclo / deg2rad : null,
+    rightAscensionOfAscendingNode: Number.isFinite(satrec.nodeo) ? satrec.nodeo / deg2rad : null,
+    eccentricity,
+    argumentOfPerigee: Number.isFinite(satrec.argpo) ? satrec.argpo / deg2rad : null,
+    meanAnomaly: Number.isFinite(satrec.mo) ? satrec.mo / deg2rad : null,
+    ephemerisType: null,
+    elementSetNumber: null,
+    revolutionNumberAtEpoch: null,
+    semiMajorAxisKm,
+    orbitalPeriodSeconds,
+    orbitClass: classifyOrbit(semiMajorAxisKm, eccentricity),
+    isDeepSpace: Boolean(Number.isFinite(orbitalPeriodSeconds) && orbitalPeriodSeconds >= 225 * 60),
+    raw: satrec,
+  };
+}
+
+function parseOrbitMetadata(source) {
+  const normalized = parseOrbitSource(source);
+  const satrec = toSatrec(normalized);
+
+  if (normalized.kind === 'tle') {
+    return parseTleMetadata(normalized.tle, satrec);
+  }
+
+  if (normalized.kind === 'omm') {
+    return parseOmmMetadata(normalized.omm, satrec);
+  }
+
+  return parseSatrecMetadata(satrec);
+}
+
+function parseOrbitElements(source) {
+  const metadata = parseOrbitMetadata(source);
+  return {
+    epoch: metadata.epoch,
+    epochMs: metadata.epochMs,
+    epochYear: metadata.epochYear,
+    epochDayOfYear: metadata.epochDayOfYear,
+    meanMotion: metadata.meanMotion,
+    meanMotionFirstDerivative: metadata.meanMotionFirstDerivative,
+    meanMotionSecondDerivative: metadata.meanMotionSecondDerivative,
+    bstar: metadata.bstar,
+    inclination: metadata.inclination,
+    rightAscensionOfAscendingNode: metadata.rightAscensionOfAscendingNode,
+    eccentricity: metadata.eccentricity,
+    argumentOfPerigee: metadata.argumentOfPerigee,
+    meanAnomaly: metadata.meanAnomaly,
+    semiMajorAxisKm: metadata.semiMajorAxisKm,
+    orbitalPeriodSeconds: metadata.orbitalPeriodSeconds,
+    revolutionNumberAtEpoch: metadata.revolutionNumberAtEpoch,
+    ephemerisType: metadata.ephemerisType,
+  };
+}
+
+function parseTle(source) {
+  const normalized = parseOrbitSource(source);
+  if (normalized.kind !== 'tle') {
+    throw new Error('parseTle requires TLE input');
+  }
+  return parseOrbitMetadata(normalized);
 }
 
 // 计算给定时间的 GMST，优先使用库自带方法，兼容旧签名回退。
@@ -651,6 +1163,7 @@ function observeAt(source, observerLocation, time) {
   const ratio = clamp(earthRadiusKm / Math.max(earthRadiusKm + altitude, 1e-6), -1, 1);
 
   const track = {
+    timestamp: date.getTime(),
     eci: propagated,
     gmst,
     latitude: geo.latitude / deg2rad,
@@ -663,6 +1176,7 @@ function observeAt(source, observerLocation, time) {
 
   const normalizedObserver = normalizeObserverLocation(observerLocation);
   if (normalizedObserver) {
+    warnObserverSuspiciousInput(normalizedObserver, 'observeAt');
     const observerGd = {
       longitude: normalizedObserver[1] * deg2rad,
       latitude: normalizedObserver[0] * deg2rad,
@@ -782,6 +1296,7 @@ function quickPredict(satrec, observerLocation, startMs, endMs) {
   let iel = Math.round(observed.elevation);
   let maxEl = 0;
   let apexAz = 0;
+  let apexTime = null;
   let minAz = 360;
   let maxAz = 0;
 
@@ -796,6 +1311,7 @@ function quickPredict(satrec, observerLocation, startMs, endMs) {
     if (maxEl < observed.elevation) {
       maxEl = observed.elevation;
       apexAz = observed.azimuth;
+      apexTime = daynum;
     }
     maxAz = Math.max(maxAz, observed.azimuth);
     minAz = Math.min(minAz, observed.azimuth);
@@ -809,6 +1325,7 @@ function quickPredict(satrec, observerLocation, startMs, endMs) {
   transit.end = daynum;
   transit.maxElevation = maxEl;
   transit.apexAzimuth = apexAz;
+  transit.apexTime = apexTime;
   transit.maxAzimuth = maxAz;
   transit.minAzimuth = minAz;
   transit.duration = transit.end - transit.start;
@@ -920,8 +1437,111 @@ function ephemeris(source, observerLocation, start, end, interval) {
   return observations;
 }
 
+function getObservedElevation(source, observerLocation, timeMs) {
+  const observation = observeAt(source, observerLocation, timeMs);
+  if (!observation || !Number.isFinite(observation.elevation)) {
+    return null;
+  }
+  return observation;
+}
+
+function chooseCloserToThreshold(left, right, threshold) {
+  if (!left) {
+    return right;
+  }
+  if (!right) {
+    return left;
+  }
+
+  return Math.abs(left.elevation - threshold) <= Math.abs(right.elevation - threshold)
+    ? left
+    : right;
+}
+
+function refineElevationCrossing(source, observerLocation, leftMs, rightMs, threshold) {
+  let leftObs = getObservedElevation(source, observerLocation, leftMs);
+  let rightObs = getObservedElevation(source, observerLocation, rightMs);
+  if (!leftObs || !rightObs) {
+    return chooseCloserToThreshold(leftObs, rightObs, threshold);
+  }
+
+  let leftTime = leftMs;
+  let rightTime = rightMs;
+  let iterations = 0;
+
+  while ((rightTime - leftTime) > 250 && iterations < 25) {
+    const midTime = Math.floor((leftTime + rightTime) / 2);
+    const midObs = getObservedElevation(source, observerLocation, midTime);
+    if (!midObs) {
+      break;
+    }
+
+    const leftDelta = leftObs.elevation - threshold;
+    const midDelta = midObs.elevation - threshold;
+    if (leftDelta === 0) {
+      return leftObs;
+    }
+
+    if ((leftDelta < 0 && midDelta >= 0) || (leftDelta >= 0 && midDelta < 0)) {
+      rightTime = midTime;
+      rightObs = midObs;
+    } else {
+      leftTime = midTime;
+      leftObs = midObs;
+    }
+
+    iterations += 1;
+  }
+
+  return chooseCloserToThreshold(leftObs, rightObs, threshold);
+}
+
+function computeTransitMetrics(source, observerLocation, startMs, endMs) {
+  const duration = Math.max(endMs - startMs, 0);
+  const stepMs = Math.max(1000, Math.min(5000, Math.floor(duration / 120) || 1000));
+  let current = startMs;
+  let maxElevation = Number.NEGATIVE_INFINITY;
+  let apexAzimuth = 0;
+  let apexTime = null;
+  let minAzimuth = Number.POSITIVE_INFINITY;
+  let maxAzimuth = Number.NEGATIVE_INFINITY;
+
+  while (current <= endMs) {
+    const observed = getObservedElevation(source, observerLocation, current);
+    if (observed) {
+      if (observed.elevation > maxElevation) {
+        maxElevation = observed.elevation;
+        apexAzimuth = observed.azimuth;
+        apexTime = current;
+      }
+      minAzimuth = Math.min(minAzimuth, observed.azimuth);
+      maxAzimuth = Math.max(maxAzimuth, observed.azimuth);
+    }
+    current += stepMs;
+  }
+
+  const finalObserved = getObservedElevation(source, observerLocation, endMs);
+  if (finalObserved) {
+    if (finalObserved.elevation > maxElevation) {
+      maxElevation = finalObserved.elevation;
+      apexAzimuth = finalObserved.azimuth;
+      apexTime = endMs;
+    }
+    minAzimuth = Math.min(minAzimuth, finalObserved.azimuth);
+    maxAzimuth = Math.max(maxAzimuth, finalObserved.azimuth);
+  }
+
+  return {
+    maxElevation: Number.isFinite(maxElevation) ? maxElevation : 0,
+    apexAzimuth,
+    apexTime,
+    minAzimuth: Number.isFinite(minAzimuth) ? minAzimuth : 0,
+    maxAzimuth: Number.isFinite(maxAzimuth) ? maxAzimuth : 0,
+  };
+}
+
 // 搜索指定时间段内的所有过境窗口。
-function findTransits(source, observerLocation, start, end, minElevation, maxTransits = 100) {
+function findTransits(source, observerLocation, start, end, minElevation, maxTransits = DEFAULT_MAX_TRANSITS) {
   const startDate = toDate(start);
   const endDate = toDate(end);
   const satrec = toSatrec(source);
@@ -933,31 +1553,202 @@ function findTransits(source, observerLocation, start, end, minElevation, maxTra
     throw new Error('maxTransits must be a non-negative number');
   }
 
-  if (badSat(satrec, normalizedObserver, startDate.getTime())) {
-    return [];
-  }
+  const result = searchTransits(
+    satrec,
+    normalizedObserver,
+    startDate.getTime(),
+    endDate.getTime(),
+    threshold,
+    effectiveMaxTransits,
+  );
 
+  return result.transits;
+}
+
+function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, maxTransits) {
   const transits = [];
-  let time = startDate.getTime();
+  const stepMs = 30 * 1000;
+  let prevTime = startMs;
+  let prevObs = getObservedElevation(satrec, observerLocation, prevTime);
   let iterations = 0;
+  let terminationReason = 'windowEnded';
+  let lastScanTime = startMs;
   const maxIterations = require('./runtime').maxIterations;
+  let inTransit = Boolean(prevObs && prevObs.elevation >= minElevation);
+  let transitStart = inTransit ? startMs : null;
 
-  while (iterations < maxIterations && transits.length < effectiveMaxTransits) {
-    const transit = quickPredict(satrec, normalizedObserver, time, endDate.getTime());
-    if (!transit) {
+  while (prevObs && prevTime < endMs && iterations < maxIterations && transits.length < maxTransits) {
+    const currentTime = Math.min(prevTime + stepMs, endMs);
+    const currentObs = getObservedElevation(satrec, observerLocation, currentTime);
+    lastScanTime = currentTime;
+    if (!currentObs) {
+      terminationReason = 'noTransitPredicted';
       break;
     }
-    if (transit.end > endDate.getTime()) {
-      break;
+
+    if (!inTransit && prevObs.elevation < minElevation && currentObs.elevation >= minElevation) {
+      const entryObs = refineElevationCrossing(satrec, observerLocation, prevTime, currentTime, minElevation);
+      transitStart = entryObs ? entryObs.timestamp : currentTime;
+      inTransit = true;
     }
-    if (transit.end > startDate.getTime() && transit.maxElevation > threshold) {
-      transits.push(transit);
+
+    if (inTransit && prevObs.elevation >= minElevation && currentObs.elevation < minElevation) {
+      const exitObs = refineElevationCrossing(satrec, observerLocation, prevTime, currentTime, minElevation);
+      const transitEnd = exitObs ? exitObs.timestamp : currentTime;
+      const metrics = computeTransitMetrics(satrec, observerLocation, transitStart, transitEnd);
+      transits.push({
+        start: transitStart,
+        end: transitEnd,
+        maxElevation: metrics.maxElevation,
+        apexAzimuth: metrics.apexAzimuth,
+        apexTime: metrics.apexTime,
+        maxAzimuth: metrics.maxAzimuth,
+        minAzimuth: metrics.minAzimuth,
+        duration: transitEnd - transitStart,
+      });
+      inTransit = false;
+      transitStart = null;
     }
-    time = transit.end + 60 * 1000;
+
+    prevTime = currentTime;
+    prevObs = currentObs;
     iterations += 1;
   }
 
-  return transits;
+  if (inTransit && transitStart != null && prevObs) {
+    const transitEnd = Math.min(prevTime, endMs);
+    const metrics = computeTransitMetrics(satrec, observerLocation, transitStart, transitEnd);
+    transits.push({
+      start: transitStart,
+      end: transitEnd,
+      maxElevation: metrics.maxElevation,
+      apexAzimuth: metrics.apexAzimuth,
+      apexTime: metrics.apexTime,
+      maxAzimuth: metrics.maxAzimuth,
+      minAzimuth: metrics.minAzimuth,
+      duration: transitEnd - transitStart,
+    });
+  }
+
+  if (transits.length >= maxTransits) {
+    terminationReason = 'maxTransitsReached';
+  } else if (iterations >= maxIterations) {
+    terminationReason = 'maxIterationsReached';
+  } else if (transits.length === 0) {
+    terminationReason = 'noTransitPredicted';
+  }
+
+  return {
+    transits,
+    iterations,
+    terminationReason,
+    lastScanTime,
+  };
+}
+
+function scanTransitDiagnostics(satrec, observerLocation, startMs, endMs, stepMs) {
+  const diagnostics = {
+    scanStepMs: stepMs,
+    maxElevationInWindow: Number.NEGATIVE_INFINITY,
+    closestToHorizonAt: null,
+    closestToHorizonElevation: null,
+    latestNearHorizonAt: null,
+    sampledPoints: 0,
+  };
+
+  if (endMs <= startMs) {
+    diagnostics.maxElevationInWindow = null;
+    return diagnostics;
+  }
+
+  let current = startMs;
+  let bestAbsElevation = Number.POSITIVE_INFINITY;
+  let iterations = 0;
+  const maxIterations = require('./runtime').maxIterations;
+
+  while (current <= endMs && iterations < maxIterations) {
+    const observed = observeAt(satrec, observerLocation, current);
+    if (!observed) {
+      break;
+    }
+
+    diagnostics.sampledPoints += 1;
+    if (Number.isFinite(observed.elevation)) {
+      if (observed.elevation > diagnostics.maxElevationInWindow) {
+        diagnostics.maxElevationInWindow = observed.elevation;
+      }
+
+      const absElevation = Math.abs(observed.elevation);
+      if (absElevation < bestAbsElevation) {
+        bestAbsElevation = absElevation;
+        diagnostics.closestToHorizonAt = current;
+        diagnostics.closestToHorizonElevation = observed.elevation;
+      }
+
+      if (absElevation <= 1) {
+        diagnostics.latestNearHorizonAt = current;
+      }
+    }
+
+    current += stepMs;
+    iterations += 1;
+  }
+
+  if (diagnostics.maxElevationInWindow === Number.NEGATIVE_INFINITY) {
+    diagnostics.maxElevationInWindow = null;
+  }
+
+  return diagnostics;
+}
+
+function findTransitsDebug(
+  source,
+  observerLocation,
+  start,
+  end,
+  minElevation,
+  maxTransits = DEFAULT_MAX_TRANSITS,
+  options = {},
+) {
+  const startDate = toDate(start);
+  const endDate = toDate(end);
+  const satrec = toSatrec(source);
+  const threshold = minElevation == null ? 4 : minElevation;
+  const effectiveMaxTransits = maxTransits == null ? require('./runtime').maxIterations : maxTransits;
+  const normalizedObserver = requireObserverLocation(observerLocation, 'findTransitsDebug');
+  const scanStepMs = toDurationMs(options.scanStepMs, 60 * 1000);
+
+  if (!Number.isFinite(effectiveMaxTransits) || effectiveMaxTransits < 0) {
+    throw new Error('maxTransits must be a non-negative number');
+  }
+
+  const searchResult = searchTransits(
+    satrec,
+    normalizedObserver,
+    startDate.getTime(),
+    endDate.getTime(),
+    threshold,
+    effectiveMaxTransits,
+  );
+
+  const diagnostics = scanTransitDiagnostics(
+    satrec,
+    normalizedObserver,
+    startDate.getTime(),
+    endDate.getTime(),
+    scanStepMs,
+  );
+
+  return {
+    transits: searchResult.transits,
+    diagnostics: {
+      ...diagnostics,
+      thresholdElevation: threshold,
+      searchIterations: searchResult.iterations,
+      terminationReason: searchResult.terminationReason,
+      lastScanTime: searchResult.lastScanTime,
+    },
+  };
 }
 
 // 搜索单个过境窗口，适合做“下一次过境”之类的交互。
@@ -966,11 +1757,15 @@ function transitSegment(source, observerLocation, start, end) {
   const endDate = toDate(end);
   const satrec = toSatrec(source);
   const normalizedObserver = requireObserverLocation(observerLocation, 'transitSegment');
-  if (badSat(satrec, normalizedObserver, startDate.getTime())) {
-    return null;
-  }
-
-  return quickPredict(satrec, normalizedObserver, startDate.getTime(), endDate.getTime());
+  const result = searchTransits(
+    satrec,
+    normalizedObserver,
+    startDate.getTime(),
+    endDate.getTime(),
+    0,
+    1,
+  );
+  return result.transits[0] || null;
 }
 
 // 计算观测者在整个时间段内的可见窗口，输出起止时间戳数组。
@@ -984,12 +1779,17 @@ function visibilityWindows(source, observerLocation, start, end) {
     return [[startDate.getTime(), endDate.getTime()]];
   }
 
-  const transits = findTransits(satrec, normalizedObserver, startDate, endDate);
+  const transits = findTransits(satrec, normalizedObserver, startDate, endDate, 0);
   if (!transits || transits.length === 0) {
     return [];
   }
 
   return transits.map((transit) => [transit.start, transit.end]);
+}
+
+// 语义更清晰的地面可见窗口命名，保留 visibilityWindows 兼容入口。
+function groundVisibilityWindows(source, observerLocation, start, end) {
+  return visibilityWindows(source, observerLocation, start, end);
 }
 
 // 根据轨道源里的半长轴估算轨道周期。
@@ -1011,8 +1811,12 @@ function orbitalPeriodFromCartesian3(cartesian3 = [0, 0, 0]) {
 }
 
 module.exports = {
+  DEFAULT_MAX_TRANSITS,
   parseOrbitSource,
   normalizeOrbitSource: parseOrbitSource,
+  parseOrbitMetadata,
+  parseOrbitElements,
+  parseTle,
   fromTle(line1OrText, maybeLine2) {
     if (maybeLine2) {
       return parseOrbitSource({ line1: line1OrText, line2: maybeLine2 });
@@ -1029,7 +1833,9 @@ module.exports = {
   observeAt,
   ephemeris,
   findTransits,
+  findTransitsDebug,
   transitSegment,
+  groundVisibilityWindows,
   visibilityWindows,
   satelliteVisibilityWindows,
   orbitalPeriodFromOrbitSource,
