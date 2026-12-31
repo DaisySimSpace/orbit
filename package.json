@@ -39,6 +39,8 @@
     "build": "rollup -c",
     "typecheck": "tsc -p tsconfig.json",
     "benchmark": "node scripts/stability.cjs",
+    "test:ci": "node -e \"require('node:fs').mkdirSync('build',{recursive:true})\" && jest --runInBand --json --outputFile=build/jest.json",
+    "verify": "npm run typecheck && npm run build && git diff --exit-code HEAD -- dist && npm run test:ci && npm run test:l4 && npm run benchmark",
     "test": "jest --runInBand",
     "test:l1": "jest --runInBand -t L1",
     "test:l2": "jest --runInBand l2-ground ground-geometry",

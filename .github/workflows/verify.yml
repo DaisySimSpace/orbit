@@ -1,14 +1,20 @@
 name: Verify SDK
 on:
   push:
-    branches: [master]
+    branches: ['**']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    name: SDK on Node ${{ matrix.node }}
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -17,17 +23,27 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci --replace-registry-host=always
-      - run: npm run build
-      - run: npm test
-      - name: Verify the installed tarball
+      - run: npm run typecheck
+      - name: Rebuild and compare tracked bundles and maps
         run: |
-          archive=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
-          consumer=$(mktemp -d)
-          cp scripts/check-package.mjs "$consumer/"
-          cd "$consumer"
-          echo '{"name":"sdk-consumer","private":true}' > package.json
-          npm install --ignore-scripts "$RUNNER_TEMP/$archive"
-          node check-package.mjs
+          npm run build
+          git diff --exit-code HEAD -- dist
+      - name: L1–L3 reference data, regressions and L5 long windows
+        run: npm run test:ci
+      - name: L4 package integrity, ESM, CommonJS and TypeScript
+        run: npm run test:l4
+      - name: L5 repeatability, CPU and memory
+        run: npm run benchmark
+      - name: Save validation reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sdk-reports-node-${{ matrix.node }}
+          path: |
+            build/jest.json
+            build/benchmark.json
+          retention-days: 14
+          if-no-files-found: warn
