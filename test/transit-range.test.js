@@ -1,4 +1,4 @@
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { iss, geo, station, overhead } = require('./orbits');
 
 test.each([

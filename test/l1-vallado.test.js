@@ -1,4 +1,4 @@
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const satellite = require('satellite.js');
 const { cases } = require('./reference/vallado.json');
 

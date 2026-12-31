@@ -210,8 +210,8 @@ declare module '@daisyspace/orbit' {
   /** 可传入库中的轨道源总输入。 */
   export type OrbitSourceInput = string | TleSource | OmmRecord | OrbitSource | unknown;
 
-  /** jspredict-dc 对外暴露的完整 API。 */
-  export interface JSPredictDC {
+  /** @daisyspace/orbit 对外暴露的完整 API。 */
+  export interface OrbitAPI {
     /** 默认最多返回的过境条目数。 */
     DEFAULT_MAX_TRANSITS: number;
     /** 开关式调试日志输出。 */
@@ -295,6 +295,6 @@ declare module '@daisyspace/orbit' {
     getOrbitalPeriodByCartesian3(cartesian3?: [number, number, number]): number;
   }
 
-  const jspredict_dc: JSPredictDC;
-  export default jspredict_dc;
+  const orbit: OrbitAPI;
+  export default orbit;
 }

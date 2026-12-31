@@ -15,7 +15,7 @@ assert.equal(manifest.license, 'BSD-3-Clause')
 assert.ok(manifest.dependencies['satellite.js'])
 for (const path of [
   manifest.main, manifest.module, manifest.types, manifest.unpkg,
-  'dist/jspredict-dc.cjs.js', 'dist/jspredict-dc.amd.js',
+  'dist/orbit.cjs.js', 'dist/orbit.amd.js',
   'LICENSE', 'THIRD_PARTY_NOTICES.md',
 ]) {
   assert.ok(existsSync(join(root, path)), 'Missing ' + path)

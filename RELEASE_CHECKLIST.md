@@ -2,7 +2,7 @@
 
 ## First release candidate
 
-The public GitHub baseline at `41d3ea4` inherited version 3.0.2. The scoped package starts its own series at 1.0.0. The candidate retains `private: true` pending a separate release decision. See the [migration guide](MIGRATION.md) and [draft release notes](CHANGELOG.md).
+The 1.0.0 candidate retains `private: true` pending a separate release decision. See the [usage guide](USAGE.md) and [draft release notes](CHANGELOG.md).
 
 - [x] The maintainer confirmed creation of the npm organization `daisyspace` and configuration of the GitHub Actions repository secret `NPM_TOKEN` in `DaisySimSpace/orbit`. Verification jobs do not use this secret.
 - [ ] Before an authorized release, confirm the publisher's scope access, token validity, expiration and write permissions for the intended package. The configuration record alone cannot verify these. Keep credentials out of build logs, test reports and pull request workflows.
@@ -15,8 +15,8 @@ The public GitHub baseline at `41d3ea4` inherited version 3.0.2. The scoped pack
 
 ## Before an npm release
 
-- [ ] Confirm the chosen version of `@daisyspace/orbit` is unused, agree on compatibility and access settings, and document changes since the old package.
-- [ ] Review import paths and the inherited v3 API. Explain propagation failures, invalid numeric input, sampling resolution, explicit iteration limits and the automatic reset in the release notes.
+- [ ] Confirm the chosen version of `@daisyspace/orbit` is unused, agree on compatibility and access settings, and document changes in the release notes.
+- [ ] Review import paths and the public API. Explain propagation failures, invalid numeric input, sampling resolution, explicit iteration limits and the automatic reset in the release notes.
 - [ ] Confirm the release owner has resolved the licensing questions. Check the registry metadata, bundled dependencies, source maps, copyright, runtime dependency versions and notices.
 - [x] Set the package and both lockfile version fields to the agreed 1.0.0 and keep publication disabled.
 - [ ] After release approval, review removal of `private`, update the candidate wording in both READMEs and TESTING.md, and finalize the changelog.

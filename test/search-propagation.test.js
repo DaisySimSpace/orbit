@@ -1,4 +1,4 @@
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { iss, geo, station, start } = require('./orbits');
 
 // The checksum is valid, but the high mean motion puts this synthetic orbit inside Earth.

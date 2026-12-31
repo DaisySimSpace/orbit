@@ -8,7 +8,7 @@ if (process.env.ORBIT_EXPECT_NODE_MAJOR !== undefined) {
   assert.equal(process.versions.node.split('.')[0], process.env.ORBIT_EXPECT_NODE_MAJOR,
     'npm script Node runtime differs from the requested matrix version');
 }
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { iss, geo, station, start } = require('../test/orbits');
 const { cases } = require('../test/reference/vallado.json');
 const day = 86400000;

@@ -1,11 +1,11 @@
 const { spawnSync } = require('node:child_process');
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { geo, iss, start } = require('./orbits');
 
 // A regression to the old zero-step loop must not hang Jest itself.
 test.each([0, -1, NaN, Infinity, -Infinity])('BUG-02: reject stepSeconds=%s before scanning', step => {
   const result = spawnSync(process.execPath, ['-e', `
-    const api = require('./jspredict-dc');
+    const api = require('./orbit');
     const { geo, iss, start } = require('./test/orbits');
     require('node:assert/strict').throws(
       () => api.satelliteVisibilityWindows(iss, geo, start, start + 2000, ${step}),

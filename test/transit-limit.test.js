@@ -1,4 +1,4 @@
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { iss, station, overhead } = require('./orbits');
 
 test.each([0, 10])('BUG-04: zero limit suppresses even an ongoing pass above %i degrees', threshold => {

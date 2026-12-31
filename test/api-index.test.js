@@ -1,5 +1,5 @@
 const { readFileSync } = require('node:fs');
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 
 test.each([
   ['README.md', 'All exported APIs'],

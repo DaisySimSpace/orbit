@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>jspredict-dc v3 Cesium Demo</title>
-  <meta name="description" content="Satellite orbit visualization demo for jspredict-dc v3 using CesiumJS.">
+  <title>@daisyspace/orbit Cesium Demo</title>
+  <meta name="description" content="Satellite orbit visualization demo for @daisyspace/orbit using CesiumJS.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -529,10 +529,10 @@
   <div id="app">
     <aside class="sidebar">
       <section class="brand">
-        <div class="eyebrow">jspredict-dc v3 / cesium testbed</div>
+        <div class="eyebrow">@daisyspace/orbit / cesium testbed</div>
         <h1>Orbit, rendered.</h1>
         <p class="lede">
-          A live Cesium visualization that exercises the v3 API, samples an orbit path,
+          A live Cesium visualization that exercises the Orbit API, samples an orbit path,
           and confirms the library behaves correctly in a browser.
         </p>
       </section>
@@ -697,7 +697,7 @@
       <div class="overlay">
         <div class="chip">Live source: <b id="sourceLabel">TLE</b></div>
         <div class="chip">Frame: <b>Cesium / ECEF</b></div>
-        <div class="chip">Library: <b>jspredict-dc</b></div>
+        <div class="chip">Library: <b>@daisyspace/orbit</b></div>
       </div>
     </main>
   </div>
@@ -714,7 +714,7 @@
     window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium@1.140/Build/Cesium/';
   </script>
   <script src="https://cdn.jsdelivr.net/npm/cesium@1.140/Build/Cesium/Cesium.js"></script>
-  <script src="./dist/jspredict-dc.umd.js"></script>
+  <script src="./dist/orbit.umd.js"></script>
   <script>
     (function () {
       'use strict';
@@ -1171,7 +1171,7 @@
       }
 
       function renderTransits(source, observer, start, end) {
-        const passes = jspredict_dc.findTransits(source, observer, start, end, 0, 3);
+        const passes = DaisySpaceOrbit.findTransits(source, observer, start, end, 0, 3);
         if (!passes.length) {
           $('transitList').innerHTML = '<div class="transit"><strong>No pass</strong><span>No visible transit in the render window.</span></div>';
           return;
@@ -1248,7 +1248,7 @@
 
         const currentDate = Cesium.JulianDate.toDate(viewer.clock.currentTime);
         const currentMs = currentDate.getTime();
-        const observation = jspredict_dc.observeAt($('tleInput').value.trim(), getObserver(), currentDate);
+        const observation = DaisySpaceOrbit.observeAt($('tleInput').value.trim(), getObserver(), currentDate);
         if (!observation) {
           return;
         }
@@ -1350,7 +1350,7 @@
       // 生成纯文本数据流，供白底详情页直接查看或复制。
       function buildDataStream(samples, currentSample, observer, start, end) {
         const lines = [];
-        lines.push('JSPREDICT-DC DATA STREAM');
+        lines.push('ORBIT DATA STREAM');
         lines.push('mode=plain-text');
         lines.push('source=' + $('sourceLabel').textContent);
         lines.push('observer=' + observer[0].toFixed(4) + ',' + observer[1].toFixed(4) + ',' + observer[2].toFixed(2) + 'km');
@@ -1442,7 +1442,7 @@
           '<!doctype html>',
           '<html lang="en"><head><meta charset="utf-8">',
           '<meta name="viewport" content="width=device-width, initial-scale=1">',
-          '<title>jspredict-dc data stream</title>',
+          '<title>@daisyspace/orbit data stream</title>',
           '<style>',
           'html,body{height:100%;margin:0;background:#fff;color:#111;font-family:Consolas,"SFMono-Regular","IBM Plex Mono",monospace;}',
           '.bar{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #ddd;background:#fff;}',
@@ -1461,7 +1461,7 @@
       // 打开新窗口白底数据流并启动文本刷新。
       function openDataViewer() {
         if (!dataStreamWindow || dataStreamWindow.closed) {
-          dataStreamWindow = window.open('', 'jspredict-dc-data-stream', 'width=980,height=760');
+          dataStreamWindow = window.open('', 'orbit-data-stream', 'width=980,height=760');
           if (!dataStreamWindow) {
             setStatus('Popup was blocked. Allow popups and try again.', 'err');
             return;
@@ -1524,7 +1524,7 @@
           };
         });
 
-        const currentObs = jspredict_dc.observeAt(tle, observer, centerTime);
+        const currentObs = DaisySpaceOrbit.observeAt(tle, observer, centerTime);
         if (!currentObs) {
           setStatus('The current orbit input could not be propagated at this time.', 'err');
           return;
@@ -1533,7 +1533,7 @@
         for (let t = start.getTime(); t <= end.getTime(); t += stepSeconds * 1000) {
           const time = new Date(t);
           Object.keys(satellites).forEach((key) => {
-            const satObservation = jspredict_dc.observeAt(satellites[key].tle, observer, time);
+            const satObservation = DaisySpaceOrbit.observeAt(satellites[key].tle, observer, time);
             if (!satObservation || !satObservation.eci || !satObservation.eci.position) {
               return;
             }
@@ -1572,8 +1572,8 @@
         currentSamples = selectedSamples;
         currentTimeWindow = { start, end };
         const tleEpoch = updateTleEpochInfo(tle, centerTime);
-        currentStationPasses = jspredict_dc.findTransits(satellites.starlink.tle, observer, start, end, 0, 10);
-        currentPairWindows = jspredict_dc.satelliteVisibilityWindows(satellites.starlink.tle, satellites['beidou-geo'].tle, start, end, 60);
+        currentStationPasses = DaisySpaceOrbit.findTransits(satellites.starlink.tle, observer, start, end, 0, 10);
+        currentPairWindows = DaisySpaceOrbit.satelliteVisibilityWindows(satellites.starlink.tle, satellites['beidou-geo'].tle, start, end, 60);
 
         currentOrbitEntity = viewer.entities.add({
           show: currentViewMode !== '2d',

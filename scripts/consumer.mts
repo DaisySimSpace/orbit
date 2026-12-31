@@ -1,5 +1,6 @@
-import sdk, { type Transit, type ObserveResult, type ObserverLocation } from '@daisyspace/orbit'
+import orbit, { type OrbitAPI, type Transit, type ObserveResult, type ObserverLocation } from '@daisyspace/orbit'
 
+const sdk: OrbitAPI = orbit
 declare const tle: string
 const station: ObserverLocation = [0, 90, 0]
 const previous: number = sdk.setIterationLimit()

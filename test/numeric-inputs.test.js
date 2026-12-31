@@ -1,4 +1,4 @@
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { geo, start } = require('./orbits');
 const args = [geo, [0, 0, 0], start, start + 60000];
 

@@ -95,7 +95,7 @@ function observerWarning(message, key) {
     return;
   }
   observerWarningCache.add(key);
-  console.warn(`[jspredict-dc] ${message}`);
+  console.warn(`[@daisyspace/orbit] ${message}`);
 }
 
 function normalizeObserverAltitudeKm(rawAltitude, apiName = 'observerLocation') {

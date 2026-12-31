@@ -1,4 +1,4 @@
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { execFileSync } = require('node:child_process');
 const { geo, iss, station, start } = require('./orbits');
 const day = 86400000;
@@ -6,7 +6,7 @@ const east = [0, 90, 0];
 
 // Exercise the real Node entry point with fresh defaults and a wall-clock timeout.
 function scan(method, args, setup = '') {
-  const script = `const api = require('./jspredict-dc');
+  const script = `const api = require('./orbit');
     ${setup}
     console.log(JSON.stringify(api.${method}(...${JSON.stringify(args)})));`;
   return JSON.parse(execFileSync(process.execPath, ['-e', script], {

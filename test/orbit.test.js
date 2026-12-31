@@ -1,4 +1,4 @@
-const jspredict = require('../jspredict-dc');
+const orbit = require('../orbit');
 
 const tle = `STARLINK-1008
 1 44714U 19074B   25161.68263397 -.00000019  00000+0  17641-4 0  9993
@@ -104,10 +104,10 @@ const ommXml = `
 const observerLocation = [39.9042, 116.4074, 0.05];
 const observationTime = new Date('2025-06-10T12:00:00Z');
 
-describe('jspredict-dc v3', () => {
+describe('@daisyspace/orbit', () => {
   test('legacy API and new API share the same observation path', () => {
-    const legacy = jspredict.getPositionByTime(tle, observerLocation, observationTime);
-    const modern = jspredict.observeAt(tle, observerLocation, observationTime);
+    const legacy = orbit.getPositionByTime(tle, observerLocation, observationTime);
+    const modern = orbit.observeAt(tle, observerLocation, observationTime);
 
     expect(modern).toBeDefined();
     expect(legacy).toBeDefined();
@@ -117,19 +117,19 @@ describe('jspredict-dc v3', () => {
   });
 
   test('JSON GP input is normalized and propagated', () => {
-    const source = jspredict.fromJsonGp(ommJson);
+    const source = orbit.fromJsonGp(ommJson);
     expect(source.kind).toBe('omm');
 
-    const result = jspredict.observeAt(ommJson, observerLocation, observationTime);
+    const result = orbit.observeAt(ommJson, observerLocation, observationTime);
     expect(result).toBeDefined();
     expect(result.eci).toHaveProperty('position');
   });
 
   test('OMM XML input is normalized and propagated', () => {
-    const source = jspredict.fromOmmXml(ommXml);
+    const source = orbit.fromOmmXml(ommXml);
     expect(source.kind).toBe('omm');
 
-    const result = jspredict.observeAt(ommXml, observerLocation, observationTime);
+    const result = orbit.observeAt(ommXml, observerLocation, observationTime);
     expect(result).toBeDefined();
     expect(result.sunlit).toEqual(expect.any(Boolean));
   });
@@ -138,20 +138,20 @@ describe('jspredict-dc v3', () => {
     const start = new Date('2025-06-10T00:00:00Z');
     const end = new Date('2025-06-10T02:00:00Z');
 
-    const ephemeris = jspredict.ephemeris(tle, observerLocation, start, end, { minutes: 5 });
+    const ephemeris = orbit.ephemeris(tle, observerLocation, start, end, { minutes: 5 });
     expect(Array.isArray(ephemeris)).toBe(true);
 
-    const transits = jspredict.transits(tle, observerLocation, start, end, 0, 5);
+    const transits = orbit.transits(tle, observerLocation, start, end, 0, 5);
     expect(Array.isArray(transits)).toBe(true);
 
-    const windows = jspredict.getVisibilityWindows(tle, observerLocation, start, end);
+    const windows = orbit.getVisibilityWindows(tle, observerLocation, start, end);
     expect(Array.isArray(windows)).toBe(true);
   });
 
   test('orbital period helpers return finite values', () => {
-    const observation = jspredict.observeAt(tle, observerLocation, observationTime);
-    const fromTle = jspredict.getOrbitalPeriodByTle(tle);
-    const fromVector = jspredict.getOrbitalPeriodByCartesian3([
+    const observation = orbit.observeAt(tle, observerLocation, observationTime);
+    const fromTle = orbit.getOrbitalPeriodByTle(tle);
+    const fromVector = orbit.getOrbitalPeriodByCartesian3([
       observation.eci.position.x,
       observation.eci.position.y,
       observation.eci.position.z,
@@ -162,36 +162,36 @@ describe('jspredict-dc v3', () => {
   });
 
   test('satellite-to-satellite visibility helper returns windows', () => {
-    const windows = jspredict.getSatelliteVisibilityWindows(tle, tle, new Date('2025-06-10T00:00:00Z'), new Date('2025-06-10T01:00:00Z'));
+    const windows = orbit.getSatelliteVisibilityWindows(tle, tle, new Date('2025-06-10T00:00:00Z'), new Date('2025-06-10T01:00:00Z'));
     expect(Array.isArray(windows)).toBe(true);
   });
 
   test('findTransits respects maxTransits=0', () => {
     const start = new Date('2025-06-10T00:00:00Z');
     const end = new Date('2025-06-11T00:00:00Z');
-    const transits = jspredict.findTransits(tle, observerLocation, start, end, 0, 0);
+    const transits = orbit.findTransits(tle, observerLocation, start, end, 0, 0);
     expect(transits).toEqual([]);
   });
 
   test('DEFAULT_MAX_TRANSITS is exposed as 100', () => {
-    expect(jspredict.DEFAULT_MAX_TRANSITS).toBe(100);
+    expect(orbit.DEFAULT_MAX_TRANSITS).toBe(100);
   });
 
   test('observer-required APIs throw explicit errors when observer is missing', () => {
     const start = new Date('2025-06-10T00:00:00Z');
     const end = new Date('2025-06-11T00:00:00Z');
 
-    expect(() => jspredict.findTransits(tle, null, start, end)).toThrow('findTransits requires observerLocation');
-    expect(() => jspredict.visibilityWindows(tle, null, start, end)).toThrow('visibilityWindows requires observerLocation');
-    expect(() => jspredict.transitSegment(tle, null, start, end)).toThrow('transitSegment requires observerLocation');
+    expect(() => orbit.findTransits(tle, null, start, end)).toThrow('findTransits requires observerLocation');
+    expect(() => orbit.visibilityWindows(tle, null, start, end)).toThrow('visibilityWindows requires observerLocation');
+    expect(() => orbit.transitSegment(tle, null, start, end)).toThrow('transitSegment requires observerLocation');
   });
 
   test('GEO propagation works for Beidou sample', () => {
     const time = new Date('2026-04-20T08:27:14Z');
     const observer = [39.9042, 116.4074, 0.05];
-    const result = jspredict.observeAt(beidouGeoTle, observer, time);
-    const period = jspredict.orbitalPeriodFromOrbitSource(beidouGeoTle);
-    const windows = jspredict.visibilityWindows(beidouGeoTle, observer, time, new Date('2026-04-20T12:27:14Z'));
+    const result = orbit.observeAt(beidouGeoTle, observer, time);
+    const period = orbit.orbitalPeriodFromOrbitSource(beidouGeoTle);
+    const windows = orbit.visibilityWindows(beidouGeoTle, observer, time, new Date('2026-04-20T12:27:14Z'));
 
     expect(result).toBeDefined();
     expect(result.altitude).toBeGreaterThan(35000);
@@ -204,7 +204,7 @@ describe('jspredict-dc v3', () => {
   test('ISS baseline should produce at least one visible transit in 72h window', () => {
     const start = new Date('2026-04-20T08:27:14Z');
     const end = new Date('2026-04-23T08:27:14Z');
-    const transits = jspredict.findTransits(issTle, observerLocation, start, end, 0, 100);
+    const transits = orbit.findTransits(issTle, observerLocation, start, end, 0, 100);
     expect(transits.length).toBeGreaterThan(0);
     expect(Number.isFinite(transits[0].apexTime)).toBe(true);
   });
@@ -213,7 +213,7 @@ describe('jspredict-dc v3', () => {
     const start = new Date('2026-04-20T08:27:14Z');
     const end = new Date('2026-04-22T08:27:14Z');
     const polarObserver = [88, 116.4074, 0.05];
-    const transits = jspredict.findTransits(beidouGeoTle, polarObserver, start, end, 10, 20);
+    const transits = orbit.findTransits(beidouGeoTle, polarObserver, start, end, 10, 20);
     expect(transits).toEqual([]);
   });
 
@@ -221,7 +221,7 @@ describe('jspredict-dc v3', () => {
     const start = new Date('2026-04-20T08:27:14Z');
     const end = new Date('2026-04-22T08:27:14Z');
     const polarObserver = [88, 116.4074, 0.05];
-    const result = jspredict.findTransitsDebug(beidouGeoTle, polarObserver, start, end, 10, 20, {
+    const result = orbit.findTransitsDebug(beidouGeoTle, polarObserver, start, end, 10, 20, {
       scanStepMs: { minutes: 5 },
     });
 
@@ -238,7 +238,7 @@ describe('jspredict-dc v3', () => {
     const end = new Date('2026-04-21T08:27:14Z');
     const swappedObserver = [116.4074, 39.9042, 0.05];
 
-    jspredict.findTransits(issTle, swappedObserver, start, end, 0, 5);
+    orbit.findTransits(issTle, swappedObserver, start, end, 0, 5);
 
     expect(warnSpy).toHaveBeenCalled();
     expect(
@@ -249,7 +249,7 @@ describe('jspredict-dc v3', () => {
   });
 
   test('observer object altMeters is accepted and converted to km', () => {
-    const result = jspredict.observeAt(issTle, {
+    const result = orbit.observeAt(issTle, {
       lat: 39.9042,
       lon: 116.4074,
       altMeters: 50,
@@ -261,13 +261,13 @@ describe('jspredict-dc v3', () => {
   test('groundVisibilityWindows aliases visibilityWindows', () => {
     const start = new Date('2026-04-20T08:27:14Z');
     const end = new Date('2026-04-20T12:27:14Z');
-    const fromLegacy = jspredict.visibilityWindows(issTle, observerLocation, start, end);
-    const fromGround = jspredict.groundVisibilityWindows(issTle, observerLocation, start, end);
+    const fromLegacy = orbit.visibilityWindows(issTle, observerLocation, start, end);
+    const fromGround = orbit.groundVisibilityWindows(issTle, observerLocation, start, end);
     expect(fromGround).toEqual(fromLegacy);
   });
 
   test('parseTle returns normalized TLE metadata and elements', () => {
-    const metadata = jspredict.parseTle(issTle);
+    const metadata = orbit.parseTle(issTle);
 
     expect(metadata.format).toBe('tle');
     expect(metadata.name).toBe('ISS (ZARYA)');
@@ -283,8 +283,8 @@ describe('jspredict-dc v3', () => {
   });
 
   test('parseOrbitMetadata normalizes OMM JSON and OMM XML consistently', () => {
-    const fromJson = jspredict.parseOrbitMetadata(ommJson);
-    const fromXml = jspredict.parseOrbitMetadata(ommXml);
+    const fromJson = orbit.parseOrbitMetadata(ommJson);
+    const fromXml = orbit.parseOrbitMetadata(ommXml);
 
     expect(fromJson.format).toBe('omm');
     expect(fromJson.name).toBe('STARLINK-1008');
@@ -302,7 +302,7 @@ describe('jspredict-dc v3', () => {
   });
 
   test('parseOrbitElements returns semantic element fields only', () => {
-    const elements = jspredict.parseOrbitElements(issTle);
+    const elements = orbit.parseOrbitElements(issTle);
 
     expect(Object.keys(elements).sort()).toEqual([
       'argumentOfPerigee',
@@ -328,13 +328,13 @@ describe('jspredict-dc v3', () => {
   });
 
   test('L1: equivalent OMM representations preserve elements and UTC state vectors', () => {
-    const baseline = jspredict.parseOrbitElements(celestrakJsonArray);
+    const baseline = orbit.parseOrbitElements(celestrakJsonArray);
     for (const source of [celestrakXml, celestrakKvn, celestrakCsv]) {
-      expect(jspredict.parseOrbitElements(source)).toEqual(baseline);
+      expect(orbit.parseOrbitElements(source)).toEqual(baseline);
       for (const offset of [-3600000, 0, 86400000]) {
         const time = Date.parse('2026-04-20T18:43:46.346Z') + offset;
-        expect(jspredict.observeAt(source, undefined, time).eci)
-          .toEqual(jspredict.observeAt(celestrakJsonArray, undefined, time).eci);
+        expect(orbit.observeAt(source, undefined, time).eci)
+          .toEqual(orbit.observeAt(celestrakJsonArray, undefined, time).eci);
       }
     }
   });
@@ -350,9 +350,9 @@ describe('jspredict-dc v3', () => {
     ];
 
     for (const { source, expectedKind, expectedEpochPrefix, expectedName } of formats) {
-      const normalized = jspredict.normalizeOrbitSource(source);
-      const metadata = jspredict.parseOrbitMetadata(source);
-      const observation = jspredict.observeAt(source, observerLocation, new Date('2026-04-20T20:00:00Z'));
+      const normalized = orbit.normalizeOrbitSource(source);
+      const metadata = orbit.parseOrbitMetadata(source);
+      const observation = orbit.observeAt(source, observerLocation, new Date('2026-04-20T20:00:00Z'));
 
       expect(normalized.kind).toBe(expectedKind);
       expect(metadata.noradCatalogNumber).toBe('25544');
@@ -367,8 +367,8 @@ describe('jspredict-dc v3', () => {
     const current = new Date('2026-04-21T15:24:51.025Z');
     const start = new Date('2026-04-21T14:24:51.025Z');
     const end = new Date('2026-04-21T16:24:51.025Z');
-    const observation = jspredict.observeAt(issTle, observerLocation, current);
-    const transits = jspredict.findTransits(issTle, observerLocation, start, end, 0, 20);
+    const observation = orbit.observeAt(issTle, observerLocation, current);
+    const transits = orbit.findTransits(issTle, observerLocation, start, end, 0, 20);
 
     expect(observation.elevation).toBeGreaterThan(0);
     expect(

@@ -1,4 +1,4 @@
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { iss, geo, station, start } = require('./orbits');
 const [line1, line2] = iss.split('\n');
 

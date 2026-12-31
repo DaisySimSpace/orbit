@@ -1,4 +1,4 @@
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { tle, link: { start, end, windows } } = require('./reference/events.json');
 const iss = tle.iss.join('\n');
 const geo = tle.geo.join('\n');

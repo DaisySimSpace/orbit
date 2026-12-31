@@ -1,84 +1,108 @@
-[中文](README.zh-CN.md) | English
-
 # @daisyspace/orbit
 
-`@daisyspace/orbit` continues the jspredict-dc v3 satellite propagation and visibility SDK built on [`satellite.js`](https://github.com/shashwatak/satellite-js).
+**Predict when a satellite will pass over a ground station, where to point an antenna, and how long the satellite will stay above the horizon.**
 
-The scoped package starts its own version series at **1.0.0**. This candidate keeps the 32 exports and bundle filenames of the jspredict-dc v3 line. npm publication is disabled while the candidate is under review. See [provenance](PROVENANCE.md), [validation](TESTING.md) and [accuracy](ACCURACY.md).
+Orbit is a JavaScript and TypeScript toolkit for satellite tracking and pass prediction. Give it a TLE or OMM record, a location and a UTC time range. It uses [satellite.js](https://github.com/shashwatak/satellite-js) for SGP4 propagation and handles coordinate conversion, sampling and pass searches for you.
 
-When migrating from `jspredict-dc@3.0.2`, change the import to `import orbit from '@daisyspace/orbit'` or `const orbit = require('@daisyspace/orbit')`. Review error handling for malformed TLEs and failed searches. A valid search with no passes returns an empty array. A failed propagation during a pass search throws.
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [TypeScript](#typescript) · [API index](#all-exported-apis) · [Accuracy](ACCURACY.md)
 
-## What this package does
+| Build | Call | Result |
+| --- | --- | --- |
+| Ground station schedule | `findTransits` | Rise, set, duration and peak elevation above a chosen mask |
+| Antenna pointing display | `observeAt` | Azimuth, elevation and slant range at a given instant |
+| Satellite map | `ephemeris` | Time-stamped latitude, longitude and altitude samples |
+| Line-of-sight analysis | `visibilityWindows`, `satelliteVisibilityWindows` | Time intervals above the local horizon or clear of Earth between satellites |
 
-- propagate a satellite to any UTC time
-- sample ephemeris over a time window
-- predict transits and visibility windows for a ground observer
-- estimate orbital period from an orbit source or a Cartesian radius
-- accept TLE/2LE/3LE, OMM XML, OMM KVN, CSV, JSON GP, or already-parsed `satrec`-like input
-- preserve 2.0 names while offering clearer v3 method names
-- expose normalized orbit metadata and mean elements for TLE and OMM-family inputs
+## Quick start
 
-## Quick Start
+**When does the ISS first cross 10° elevation over Beijing on April 21, 2026 UTC?** The sample below uses fixed orbital data so you can reproduce the result offline after installation.
+
+Until the first npm release, build from source with Node.js 22, 24 or 26.
 
 ```bash
+git clone https://github.com/DaisySimSpace/orbit.git
+cd orbit
 npm ci --replace-registry-host=always
 npm run build
 ```
 
+### JavaScript (ES modules)
+
+Save as `passes.mjs` in the repository root and run `node passes.mjs`. The station tuple is latitude and longitude in degrees, then altitude in kilometers. The last two arguments request a 10° threshold and one pass.
+
 ```js
-// Run from the repository root after building.
-const jspredict = require('@daisyspace/orbit');
+import orbit from '@daisyspace/orbit'
 
-const tle = `ISS (ZARYA)
-1 25544U 98067A   26111.20666667  .00010600  00000+0  19000-3 0  9999
-2 25544  51.6416 160.4574 0004684  38.4897 102.1035 15.50271675444747`;
+const tle = [
+  '1 25544U 98067A   26111.20666667  .00010600  00000+0  19000-3 0  9999',
+  '2 25544  51.6416 160.4574 0004684  38.4897 102.1035 15.50271675444747',
+].join('\n')
+const beijing = [39.9042, 116.4074, 0.05]
+const start = '2026-04-21T00:00:00Z'
+const end = '2026-04-22T00:00:00Z'
 
-const observer = [39.9042, 116.4074, 0.05];
-const time = new Date('2026-04-20T08:27:14Z');
-
-const observation = jspredict.observeAt(tle, observer, time);
-const ephemeris = jspredict.ephemeris(tle, observer, time, new Date('2026-04-20T09:27:14Z'), { minutes: 5 });
-const transits = jspredict.findTransits(tle, observer, time, new Date('2026-04-23T08:27:14Z'), 0);
-const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04-23T08:27:14Z'), 0, 20, { scanStepMs: { minutes: 1 } });
+const [pass] = orbit.findTransits(tle, beijing, start, end, 10, 1)
+if (pass) {
+  console.log(new Date(pass.start).toISOString(), new Date(pass.end).toISOString())
+  console.log(pass.maxElevation.toFixed(1) + '°')
+}
 ```
 
-## Historical demo
+```text
+2026-04-21T15:21:35.156Z 2026-04-21T15:28:13.125Z
+74.5°
+```
 
-- The original jspredict-dc demo is archived here. This migration has no live demo.
-- Repository demo file: [`index.html`](./index.html)
+The ISS stays above 10° for about 6 minutes 38 seconds. These are geometric predictions. Daylight, clouds and local obstructions affect whether you can see it.
 
-The demo is a Cesium-based verification page. It includes:
+### TypeScript
 
-- live orbit rendering
-- 2D ground-track inspection
-- UTC time axis scrubber
-- sample preview panel
-- plain-text data view for raw output inspection
+Which elevation and range would the station measure during that pass? Save as `observe.mts`. The package includes its own declarations. Import the SDK as the default export and use type-only imports for data structures. Propagation can return `null`, and station measurements are optional.
 
-## Inherited API history (jspredict-dc v3 vs 2.0)
+```ts
+import orbit, { type ObserverLocation, type ObserveResult } from '@daisyspace/orbit'
 
-### What changed
+const tle = [
+  '1 25544U 98067A   26111.20666667  .00010600  00000+0  19000-3 0  9999',
+  '2 25544  51.6416 160.4574 0004684  38.4897 102.1035 15.50271675444747',
+].join('\n')
+const station: ObserverLocation = [39.9042, 116.4074, 0.05]
+const time = '2026-04-21T15:24:51.025Z'
+const point: ObserveResult | null = orbit.observeAt(tle, station, time)
 
-- v3 is centered on `satellite.js` 6.x
-- v3 removes the separate propagation engine from the public design
-- v3 accepts normalized orbit sources instead of requiring one rigid input shape
-- v3 uses native `Date` handling instead of a moment-based time layer
-- v3 keeps 2.0 names as compatibility aliases so older code can keep working
+if (point?.elevation == null || point.rangeSat == null) {
+  throw new Error('Station observation unavailable')
+}
+console.log(point.elevation.toFixed(1) + '°', point.rangeSat.toFixed(1) + ' km')
+```
 
-### API migration map
+```bash
+npx tsc --strict --target ES2022 --module NodeNext observe.mts
+node observe.mjs
+```
 
-| 2.0 name | v3 name | Status |
-| --- | --- | --- |
-| `getPositionByTime` | `observeAt` | kept as alias |
-| `getEphemeris` | `ephemeris` | kept as alias |
-| `transits` | `findTransits` | kept as alias |
-| `getTransitSegment` | `transitSegment` | kept as alias |
-| `getVisibilityWindows` | `visibilityWindows` | kept as alias |
-| `getSatelliteVisibilityWindows` | `satelliteVisibilityWindows` | kept as alias |
-| `getOrbitalPeriodByTle` | `orbitalPeriodFromOrbitSource` | kept as alias |
-| `getOrbitalPeriodByCartesian3` | `orbitalPeriodFromCartesian3` | kept as alias |
-| `setDebugIntervalLogging` | `printIntervalInfo` | kept as alias |
-| `setMax` | `setIterationLimit` | kept as alias |
+```text
+74.3° 431.1 km
+```
+
+### CommonJS
+
+Save as `period.cjs` and run `node period.cjs` to estimate the period of a circular orbit at a radius of 7,000 km from Earth's center.
+
+```js
+const orbit = require('@daisyspace/orbit')
+
+const seconds = orbit.orbitalPeriodFromCartesian3([7000, 0, 0])
+console.log((seconds / 60).toFixed(1) + ' min')
+```
+
+```text
+97.1 min
+```
+
+### Use in another project
+
+Run `npm pack --ignore-scripts` at the repository root. In your application, run `npm install /path/to/daisyspace-orbit-1.0.0.tgz` using the generated file's actual path. Use the same imports shown above. A browser loading `dist/orbit.umd.js` as a classic script can access `DaisySpaceOrbit`.
 
 ## Supported orbit inputs
 
@@ -94,7 +118,7 @@ The demo is a Cesium-based verification page. It includes:
 
 Current compatibility target for CelesTrak "Obtain GP Data" is single-record payloads. Multi-record catalog feeds are not yet exposed as a batch parsing API.
 
-Recommended v3 helpers:
+Use these helpers to normalize or inspect a record.
 
 - `normalizeOrbitSource(source)`
 - `parseOrbitMetadata(source)`
@@ -109,7 +133,7 @@ Recommended v3 helpers:
 ### Observation
 
 - `observeAt(source, observerLocation?, time?)`
-- `getPositionByTime(...)` legacy alias
+- `getPositionByTime(...)` alias
 
 Returns a single observation result at one UTC instant. When an observer location is provided, the result also includes azimuth, elevation, range, and doppler.
 `observerLocation` object input also supports `altMeters` / `altitudeMeters` / `heightMeters`.
@@ -117,7 +141,7 @@ Returns a single observation result at one UTC instant. When an observer locatio
 ### Ephemeris
 
 - `ephemeris(source, observerLocation, start, end, interval?)`
-- `getEphemeris(...)` legacy alias
+- `getEphemeris(...)` alias
 
 Generates repeated observations across a time window.
 
@@ -126,10 +150,10 @@ The ephemeris interval and diagnostic `scanStepMs` must convert to a finite dura
 ### Transit prediction
 
 - `findTransits(source, observerLocation, start, end, minElevation?, maxTransits?)`
-- `transits(...)` legacy alias
+- `transits(...)` alias
 - `findTransitsDebug(source, observerLocation, start, end, minElevation?, maxTransits?, options?)`
 - `transitSegment(source, observerLocation, start, end)`
-- `getTransitSegment(...)` legacy alias
+- `getTransitSegment(...)` alias
 
 Finds visible passes for a ground observer.
 
@@ -140,39 +164,39 @@ Finds visible passes for a ground observer.
 ### Visibility windows
 
 - `visibilityWindows(source, observerLocation, start, end)`
-- `getVisibilityWindows(...)` legacy alias
+- `getVisibilityWindows(...)` alias
 - `groundVisibilityWindows(source, observerLocation, start, end)`
 - `getGroundVisibilityWindows(...)` alias
 - `satelliteVisibilityWindows(source1, source2, start, end, stepSeconds?)`
-- `getSatelliteVisibilityWindows(...)` legacy alias
+- `getSatelliteVisibilityWindows(...)` alias
 
-Computes when a satellite is visible to an observer, or when two satellites can see each other.
+Ground windows use the local horizon. Mutual windows use Earth obstruction. Supply a finite positive step in seconds for satellite pairs.
 
 Pass and visibility searches throw an `Error` if a required propagation fails, including during diagnostics. With no passes, `findTransits` returns an empty array and `transitSegment` returns `null`. Single-time `observeAt` still returns `null` on propagation failure.
 
 ### Orbital period
 
 - `orbitalPeriodFromOrbitSource(source)`
-- `orbitalPeriodFromTle(...)` legacy alias
+- `orbitalPeriodFromTle(...)` alias
 - `orbitalPeriodFromCartesian3([x, y, z])`
-- `getOrbitalPeriodByTle(...)` legacy alias
-- `getOrbitalPeriodByCartesian3(...)` legacy alias
+- `getOrbitalPeriodByTle(...)` alias
+- `getOrbitalPeriodByCartesian3(...)` alias
 
 Estimates orbital period from the input orbit or from a Cartesian radius.
 
 ### Runtime config
 
 - `setIterationLimit(max)`
-- `setMax(max)` legacy alias
+- `setMax(max)` alias
 - `printIntervalInfo(open)`
-- `setDebugIntervalLogging(open)` legacy alias
+- `setDebugIntervalLogging(open)` alias
 
 Use `setIterationLimit('auto')` to restore automatic ground and satellite window budgets (up to 1,000,000 scan iterations) and the default 99,999 for other searches. The getter always returns a number. Writing back `99999` sets an explicit limit even when that number came from the getter. The alias `setMax` behaves identically.
 
 These functions control the iterative search behavior and the optional debug logging.
 Numeric iteration limits must be finite and at least 1. Fractions are rounded down. Invalid limits throw `RangeError` without changing the previous setting.
 
-`findTransits`, `transits` and `findTransitsDebug` default to `DEFAULT_MAX_TRANSITS = 100`. Set `maxTransits` to a non-negative integer. Zero returns no passes, including any pass already in progress. Fractional limits previously rounded up in practice and now throw `RangeError`. Only positive-duration passes count toward the limit.
+`findTransits`, `transits` and `findTransitsDebug` default to `DEFAULT_MAX_TRANSITS = 100`. Set `maxTransits` to a non-negative integer. Zero returns no passes, including any pass already in progress. Fractional limits throw `RangeError`. Only positive-duration passes count toward the limit.
 
 ## All exported APIs
 
@@ -187,78 +211,32 @@ Numeric iteration limits must be finite and at least 1. Fractions are rounded do
 | `fromJsonGp(record)` | Build a normalized source from a JSON GP object. |
 | `fromOmmXml(xml)` | Build a normalized source from OMM XML. |
 | `observeAt(source, observerLocation?, time?)` | Propagate once and return a single observation. |
-| `getPositionByTime(...)` | 2.0 compatibility alias of `observeAt`. |
+| `getPositionByTime(...)` | Alias of `observeAt`. |
 | `ephemeris(source, observerLocation, start, end, interval?)` | Sample observations across a time span. |
-| `getEphemeris(...)` | 2.0 compatibility alias of `ephemeris`. |
+| `getEphemeris(...)` | Alias of `ephemeris`. |
 | `findTransits(...)` | Search visible passes over a time span. |
-| `transits(...)` | 2.0 compatibility alias of `findTransits`. |
+| `transits(...)` | Alias of `findTransits`. |
 | `findTransitsDebug(...)` | Search passes and return diagnostics for no-pass troubleshooting. |
 | `transitSegment(...)` | Find a single pass segment within a window. |
-| `getTransitSegment(...)` | 2.0 compatibility alias of `transitSegment`. |
+| `getTransitSegment(...)` | Alias of `transitSegment`. |
 | `visibilityWindows(...)` | Return observer visibility windows as `[startMs, endMs]` pairs. |
-| `getVisibilityWindows(...)` | 2.0 compatibility alias of `visibilityWindows`. |
+| `getVisibilityWindows(...)` | Alias of `visibilityWindows`. |
 | `groundVisibilityWindows(...)` | Explicitly named observer visibility windows API (same behavior as `visibilityWindows`). |
 | `getGroundVisibilityWindows(...)` | Alias of `groundVisibilityWindows`. |
 | `satelliteVisibilityWindows(...)` | Return mutual visibility windows between two satellites. |
-| `getSatelliteVisibilityWindows(...)` | 2.0 compatibility alias of `satelliteVisibilityWindows`. |
+| `getSatelliteVisibilityWindows(...)` | Alias of `satelliteVisibilityWindows`. |
 | `orbitalPeriodFromOrbitSource(source)` | Estimate orbital period from any supported orbit source. |
-| `orbitalPeriodFromTle(...)` | 2.0 compatibility alias of `orbitalPeriodFromOrbitSource`. |
+| `orbitalPeriodFromTle(...)` | Alias of `orbitalPeriodFromOrbitSource`. |
 | `orbitalPeriodFromCartesian3([x, y, z])` | Estimate orbital period from a radius vector. |
-| `getOrbitalPeriodByTle(...)` | 2.0 compatibility alias of `orbitalPeriodFromOrbitSource`. |
-| `getOrbitalPeriodByCartesian3(...)` | 2.0 compatibility alias of `orbitalPeriodFromCartesian3`. |
+| `getOrbitalPeriodByTle(...)` | Alias of `orbitalPeriodFromOrbitSource`. |
+| `getOrbitalPeriodByCartesian3(...)` | Alias of `orbitalPeriodFromCartesian3`. |
 | `setIterationLimit(max)` | Set the maximum number of iterations used by search routines. |
-| `setMax(max)` | 2.0 compatibility alias of `setIterationLimit`. |
+| `setMax(max)` | Alias of `setIterationLimit`. |
 | `printIntervalInfo(open)` | Enable or disable interval logging. |
-| `setDebugIntervalLogging(open)` | 2.0 compatibility alias of `printIntervalInfo`. |
+| `setDebugIntervalLogging(open)` | Alias of `printIntervalInfo`. |
 
-## Example
+## Validation and licensing
 
-```js
-const jspredict = require('@daisyspace/orbit');
+See the [validation methods](TESTING.md) and [accuracy limits](ACCURACY.md) for reference data, error bounds and sampling assumptions. For current predictions, supply recent orbital elements.
 
-const tle = `STARLINK-1008
-1 44714U 19074B   26109.91670139  .01912102  00000+0  47462-1 0  9994
-2 44714  53.1550 346.4090 0001914  94.7468 310.9927 15.36899644  5865`;
-
-const observer = [39.9042, 116.4074, 0.05];
-const start = new Date('2026-04-20T08:00:00Z');
-const end = new Date('2026-04-20T09:00:00Z');
-
-const current = jspredict.observeAt(tle, observer, new Date('2026-04-20T08:27:14Z'));
-const samples = jspredict.ephemeris(tle, observer, start, end, { minutes: 5 });
-const passes = jspredict.findTransits(tle, observer, start, end, 0, 5);
-const windows = jspredict.visibilityWindows(tle, observer, start, end);
-const metadata = jspredict.parseOrbitMetadata(tle);
-const elements = jspredict.parseOrbitElements(tle);
-```
-
-## Format coverage
-
-The repository test suite verifies that these single-record CelesTrak GP payload styles can all be normalized, parsed, and propagated:
-
-- `TLE` / `3LE`
-- `2LE`
-- `OMM XML`
-- `OMM KVN`
-- `JSON` single-record array payload
-- `CSV`
-
-## Dependencies
-
-### Runtime
-
-- [`satellite.js`](https://github.com/shashwatak/satellite-js) `^6.0.1`
-
-### Development
-
-- Rollup
-- Jest
-- Rollup plugins for CommonJS, JSON, node resolution, and minification
-
-### Demo-only
-
-The repository root demo page uses Cesium in the browser, but Cesium is not a package runtime dependency.
-
-## License
-
-[BSD-3-Clause](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for the bundled satellite.js license.
+[BSD-3-Clause](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Source record](PROVENANCE.md)

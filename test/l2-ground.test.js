@@ -1,4 +1,4 @@
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { tle, ground } = require('./reference/events.json');
 
 test('L2: reference scenario and pass counts', () => {

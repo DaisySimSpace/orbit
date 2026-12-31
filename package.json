@@ -6,19 +6,19 @@
     "url": "git+https://github.com/DaisySimSpace/orbit.git"
   },
   "version": "1.0.0",
-  "description": "Satellite propagation and visibility utilities built on satellite.js.",
+  "description": "Predict satellite passes, compute positions and look angles, and find ground and inter-satellite visibility windows in JavaScript and TypeScript.",
   "license": "BSD-3-Clause",
-  "main": "jspredict-dc.js",
-  "module": "dist/jspredict-dc.esm.mjs",
-  "types": "types/jspredict-dc.d.ts",
-  "unpkg": "dist/jspredict-dc.umd.js",
-  "jsdelivr": "dist/jspredict-dc.umd.js",
+  "main": "orbit.js",
+  "module": "dist/orbit.esm.mjs",
+  "types": "types/orbit.d.ts",
+  "unpkg": "dist/orbit.umd.js",
+  "jsdelivr": "dist/orbit.umd.js",
   "exports": {
     ".": {
-      "types": "./types/jspredict-dc.d.ts",
-      "require": "./jspredict-dc.js",
-      "import": "./dist/jspredict-dc.esm.mjs",
-      "default": "./dist/jspredict-dc.esm.mjs"
+      "types": "./types/orbit.d.ts",
+      "require": "./orbit.js",
+      "import": "./dist/orbit.esm.mjs",
+      "default": "./dist/orbit.esm.mjs"
     },
     "./package.json": "./package.json"
   },
@@ -26,7 +26,7 @@
     "dist",
     "src",
     "types",
-    "jspredict-dc.js",
+    "orbit.js",
     "README.md",
     "README.zh-CN.md",
     "LICENSE",

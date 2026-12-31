@@ -1,69 +1,108 @@
-[English](README.md) | 中文
-
 # @daisyspace/orbit
 
-`@daisyspace/orbit` 延续 jspredict-dc v3，基于 [`satellite.js`](https://github.com/shashwatak/satellite-js) 提供卫星轨道传播与可见性计算。
+**预测卫星何时经过地面站上空、天线该指向哪里，以及卫星能在地平线上方停留多久。**
 
-新包从 **1.0.0** 开始独立编号，保留 jspredict-dc v3 的 32 个导出和原构建文件名。当前为待审查版本，npm 发布仍处于禁用状态。参见[来源记录](PROVENANCE.md)、[测试说明](TESTING.md)和[精度范围](ACCURACY.md)。
+Orbit 是面向 JavaScript 和 TypeScript 的卫星跟踪与过境预测工具包。输入 TLE 或 OMM 轨道数据、观测站位置和 UTC 时间范围，就能计算卫星位置和可见窗口。Orbit 使用 [satellite.js](https://github.com/shashwatak/satellite-js) 进行 SGP4 轨道传播，并完成坐标转换、星历采样和过境搜索。
 
-从 `jspredict-dc@3.0.2` 迁移时，改用 `import orbit from '@daisyspace/orbit'` 或 `const orbit = require('@daisyspace/orbit')`。请检查无效 TLE 和搜索失败时的异常处理。有效查询没有过境时返回空数组，过境搜索中传播失败会抛出异常。
+[English](README.md) · [快速上手](#快速上手) · [TypeScript](#typescript) · [API 索引](#全部导出-api) · [精度说明](ACCURACY.md)
 
-## 这个包能做什么
-
-- 按 UTC 时刻传播卫星位置
-- 按时间窗采样星历
-- 预测地面观测者的过境和可见窗口
-- 根据轨道源或笛卡尔半径估算轨道周期
-- 接受 TLE/2LE/3LE、OMM XML、OMM KVN、CSV、JSON GP 或已构建好的 `satrec` 输入
-- 提供统一的轨道元数据与轨道根数解析接口
+| 应用场景 | 调用方法 | 计算结果 |
+| --- | --- | --- |
+| 地面站排班 | `findTransits` | 卫星升至指定仰角和降回该仰角的时刻、过境时长、最大仰角 |
+| 天线指向显示 | `observeAt` | 指定时刻的方位角、仰角和斜距 |
+| 卫星地图 | `ephemeris` | 带时间戳的经纬度和高度序列 |
+| 视线遮挡分析 | `visibilityWindows`、`satelliteVisibilityWindows` | 卫星在地平线上方的时间段，或两颗卫星之间未被地球遮挡的时间段 |
 
 ## 快速上手
 
+**在 2026 年 4 月 21 日这一天（UTC），从北京观测国际空间站，第一次仰角超过 10° 是什么时候？** 下面的示例使用固定轨道数据，安装依赖后即可离线复现。
+
+首个 npm 版本发布前，请使用 Node.js 22、24 或 26 从源码构建。
+
 ```bash
+git clone https://github.com/DaisySimSpace/orbit.git
+cd orbit
 npm ci --replace-registry-host=always
 npm run build
 ```
 
+### JavaScript（ES 模块）
+
+将代码保存为仓库根目录下的 `passes.mjs`，运行 `node passes.mjs`。地面站数组依次为纬度（度）、经度（度）和海拔（千米）。最后两个参数指定最低仰角为 10°，只取第一次过境。
+
 ```js
-// 构建后在仓库根目录运行。
-const jspredict = require('@daisyspace/orbit');
+import orbit from '@daisyspace/orbit'
 
-const tle = `ISS (ZARYA)
-1 25544U 98067A   26111.20666667  .00010600  00000+0  19000-3 0  9999
-2 25544  51.6416 160.4574 0004684  38.4897 102.1035 15.50271675444747`;
+const tle = [
+  '1 25544U 98067A   26111.20666667  .00010600  00000+0  19000-3 0  9999',
+  '2 25544  51.6416 160.4574 0004684  38.4897 102.1035 15.50271675444747',
+].join('\n')
+const beijing = [39.9042, 116.4074, 0.05]
+const start = '2026-04-21T00:00:00Z'
+const end = '2026-04-22T00:00:00Z'
 
-const observer = [39.9042, 116.4074, 0.05];
-const time = new Date('2026-04-20T08:27:14Z');
-
-const observation = jspredict.observeAt(tle, observer, time);
-const ephemeris = jspredict.ephemeris(tle, observer, time, new Date('2026-04-20T09:27:14Z'), { minutes: 5 });
-const transits = jspredict.findTransits(tle, observer, time, new Date('2026-04-23T08:27:14Z'), 0);
-const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04-23T08:27:14Z'), 0, 20, { scanStepMs: { minutes: 1 } });
+const [pass] = orbit.findTransits(tle, beijing, start, end, 10, 1)
+if (pass) {
+  console.log(new Date(pass.start).toISOString(), new Date(pass.end).toISOString())
+  console.log(pass.maxElevation.toFixed(1) + '°')
+}
 ```
 
-## 历史演示
+```text
+2026-04-21T15:21:35.156Z 2026-04-21T15:28:13.125Z
+74.5°
+```
 
-- 这里保留了 jspredict-dc 的原始演示，新包尚无在线演示。
-- 仓库根目录演示页：[`index.html`](./index.html)
+国际空间站在 10° 仰角以上停留约 6 分 38 秒。这里计算的是几何可见性。实际能否目视观测，还受日照、云层和地面遮挡等因素影响。
 
-演示页基于 Cesium，用来做浏览器里的快速可视化验证，包含：
+### TypeScript
 
-- 实时轨道渲染
-- 2D 星下点轨迹查看
-- UTC 时间轴拖动
-- 采样预览面板
-- 纯文本数据页，用于检查原始输出
+在这次过境期间，地面站测得的仰角和斜距是多少？将下方代码保存为 `observe.mts`。包内已附带类型声明，使用默认导入获取 SDK，用 `type` 导入数据类型。传播失败时可能返回 `null`，观测站相关字段也可能为空。
 
-## 继承的 API 历史（jspredict-dc v3 与 2.0）
+```ts
+import orbit, { type ObserverLocation, type ObserveResult } from '@daisyspace/orbit'
 
-### 改动重点
+const tle = [
+  '1 25544U 98067A   26111.20666667  .00010600  00000+0  19000-3 0  9999',
+  '2 25544  51.6416 160.4574 0004684  38.4897 102.1035 15.50271675444747',
+].join('\n')
+const station: ObserverLocation = [39.9042, 116.4074, 0.05]
+const time = '2026-04-21T15:24:51.025Z'
+const point: ObserveResult | null = orbit.observeAt(tle, station, time)
 
-- v3 基于 `satellite.js` 6.x
-- v3 不再把独立传播内核作为公共设计的一部分
-- v3 接受统一后的轨道源输入，而不是只接受一种固定格式
-- v3 使用原生 `Date`，不再依赖 moment 风格时间层
+if (point?.elevation == null || point.rangeSat == null) {
+  throw new Error('Station observation unavailable')
+}
+console.log(point.elevation.toFixed(1) + '°', point.rangeSat.toFixed(1) + ' km')
+```
 
-旧的 2.0 风格名称仍可作为兼容别名使用。新代码建议采用下表中的主 API。
+```bash
+npx tsc --strict --target ES2022 --module NodeNext observe.mts
+node observe.mjs
+```
+
+```text
+74.3° 431.1 km
+```
+
+### CommonJS
+
+将代码保存为 `period.cjs`，运行 `node period.cjs`，估算距地心 7,000 千米的圆轨道周期。
+
+```js
+const orbit = require('@daisyspace/orbit')
+
+const seconds = orbit.orbitalPeriodFromCartesian3([7000, 0, 0])
+console.log((seconds / 60).toFixed(1) + ' min')
+```
+
+```text
+97.1 min
+```
+
+### 在其他项目中使用
+
+在仓库根目录运行 `npm pack --ignore-scripts`，然后在应用项目中运行 `npm install /path/to/daisyspace-orbit-1.0.0.tgz`，把路径换成实际生成的文件路径。安装后即可使用以上导入方式。浏览器通过普通脚本加载 `dist/orbit.umd.js` 后，可使用全局变量 `DaisySpaceOrbit`。
 
 ## 支持的轨道输入
 
@@ -79,7 +118,7 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 
 当前对 CelesTrak “Obtain GP Data” 的兼容目标是单记录载荷。多记录 catalog/feed 目前还没有单独的批量解析 API。
 
-推荐使用的 v3 新入口：
+下列方法用于统一输入格式或读取轨道数据。
 
 - `normalizeOrbitSource(source)`
 - `parseOrbitMetadata(source)`
@@ -124,7 +163,7 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 - `groundVisibilityWindows(source, observerLocation, start, end)`
 - `satelliteVisibilityWindows(source1, source2, start, end, stepSeconds?)`
 
-前者计算地面观测窗口，后者计算两颗卫星之间的互见窗口。
+前两个方法计算地面观测窗口，第三个方法计算星间互见窗口。星间采样步长以秒为单位，必须是大于零的有限数。
 
 过境和可见窗口查询中，必要的传播计算失败会抛出 `Error`，诊断采样也遵循这一规则。成功查询但没有过境时，`findTransits` 返回空数组，`transitSegment` 返回 `null`。单时刻 `observeAt` 在传播失败时仍返回 `null`。
 
@@ -145,7 +184,7 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 用于控制搜索算法的最大迭代次数和调试日志输出。
 数值限额必须是大于等于 1 的有限数，小数向下取整。无效限额会抛出 `RangeError` 并保留原设置。
 
-`findTransits`、`transits` 和 `findTransitsDebug` 默认使用 `DEFAULT_MAX_TRANSITS = 100`。`maxTransits` 应为非负整数。传入零时，即使过境正在进行也不返回记录。旧版对小数的实际效果是向上取整，现在会抛出 `RangeError`。只有持续时间大于零的过境才计入上限。
+`findTransits`、`transits` 和 `findTransitsDebug` 默认使用 `DEFAULT_MAX_TRANSITS = 100`。`maxTransits` 应为非负整数。传入零时，即使过境正在进行也不返回记录。传入小数会抛出 `RangeError`。只有持续时间大于零的过境才计入上限。
 
 ## 全部导出 API
 
@@ -184,54 +223,8 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 | `printIntervalInfo(open)` | 开关调试日志输出。 |
 | `setDebugIntervalLogging(open)` | 兼容别名，调用 `printIntervalInfo`。 |
 
-## 示例
+## 验证与许可
 
-```js
-const jspredict = require('@daisyspace/orbit');
+[测试说明](TESTING.md)和[精度说明](ACCURACY.md)列出了参考数据、误差范围及采样假设。预测当前轨道时，请使用近期轨道根数。
 
-const tle = `STARLINK-1008
-1 44714U 19074B   26109.91670139  .01912102  00000+0  47462-1 0  9994
-2 44714  53.1550 346.4090 0001914  94.7468 310.9927 15.36899644  5865`;
-
-const observer = [39.9042, 116.4074, 0.05];
-const start = new Date('2026-04-20T08:00:00Z');
-const end = new Date('2026-04-20T09:00:00Z');
-
-const current = jspredict.observeAt(tle, observer, new Date('2026-04-20T08:27:14Z'));
-const samples = jspredict.ephemeris(tle, observer, start, end, { minutes: 5 });
-const passes = jspredict.findTransits(tle, observer, start, end, 0, 5);
-const windows = jspredict.visibilityWindows(tle, observer, start, end);
-const metadata = jspredict.parseOrbitMetadata(tle);
-const elements = jspredict.parseOrbitElements(tle);
-```
-
-## 格式覆盖
-
-仓库测试当前已经验证以下 CelesTrak GP 单记录格式都可以被归一化、解析并用于传播：
-
-- `TLE` / `3LE`
-- `2LE`
-- `OMM XML`
-- `OMM KVN`
-- `JSON` 单记录数组返回
-- `CSV`
-
-## 依赖说明
-
-### 运行时依赖
-
-- [`satellite.js`](https://github.com/shashwatak/satellite-js) `^6.0.1`
-
-### 开发依赖
-
-- Rollup
-- Jest
-- CommonJS / JSON / Node resolve / 压缩等 Rollup 插件
-
-### Demo 依赖
-
-仓库根目录的演示页在浏览器里使用 Cesium，但 Cesium 不是这个包的运行时 npm 依赖。
-
-## 协议
-
-[BSD-3-Clause](LICENSE)。打包的 satellite.js 授权信息见[第三方许可说明](THIRD_PARTY_NOTICES.md)。
+[BSD-3-Clause](LICENSE) · [第三方许可](THIRD_PARTY_NOTICES.md) · [来源记录](PROVENANCE.md)

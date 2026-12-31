@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-test.each(['README.md', 'README.zh-CN.md', 'index.html', 'test/jspredict-dc.test.js'])(
+test.each(['README.md', 'README.zh-CN.md', 'index.html', 'test/orbit.test.js'])(
   'BUG-06: ISS samples have valid TLE check digits in %s',
   file => {
     const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');

@@ -1,10 +1,8 @@
-# Moving from jspredict-dc 3.0.2 to @daisyspace/orbit 1.0.0
+# Orbit inputs, results and limits
 
-The package name and version series change together. Orbit keeps the v3 calling conventions, 32 public entries and compatibility aliases. Check your error handling and saved visibility results before switching. The two packages maintain independent runtime settings.
+## Compare two observing sites
 
-## Try the candidate locally
-
-Run `npm ci --replace-registry-host=always` and `npm run build` in the candidate checkout. Save the following example as an `.mjs` file in the repository root, or install the local tarball in a separate application with `npm pack --ignore-scripts` followed by `npm install /path/to/daisyspace-orbit-1.0.0.tgz` in that application.
+For a fixed geosynchronous orbit and UTC interval, changing only the station longitude can change the result from a full window to no visibility. Save this example as `visibility.mjs` after following the [quick start](README.md#quick-start).
 
 ```js
 import orbit from '@daisyspace/orbit'
@@ -20,17 +18,17 @@ const hidden = orbit.visibilityWindows(tle, [0, 0, 0], start, end)
 console.log(visible, hidden) // [[start, end]] and []
 ```
 
-For CommonJS, replace the import with `const orbit = require('@daisyspace/orbit')`. TypeScript users can import types such as `ObserveResult` and `Transit` from the same package root. Use the root entry point even though the files inside the archive retain historical names.
+For CommonJS, replace the import with `const orbit = require('@daisyspace/orbit')`. TypeScript users can import types such as `ObserveResult` and `Transit` from the same package root. Use the root entry point.
 
-## Review these call sites
+## Input and result conventions
 
-| Area | Migration action |
+| Area | Usage |
 | --- | --- |
 | TLEs | Keep the original fixed columns. Check the two catalog IDs, checksums and numeric fields. Catch malformed input at ingestion. A test for a returned NaN alone will miss a thrown error. |
 | Timestamps | Pass Date, Unix milliseconds or ISO strings with an explicit UTC offset. For searches, use an end strictly after the start. Missing or unsupported time arguments raise TypeError. Invalid instants and reversed or empty ranges raise RangeError. |
 | Observation | Check for `null` after `observeAt` when propagation fails. Search methods can throw on failed propagation. Keep those errors distinct from a successful empty result. |
 | Passes | Supply a finite elevation threshold in degrees and an integer count of zero or more. Zero suppresses ongoing passes too. Only positive durations count. The diagnostic method can still sample at zero count. |
-| Ground visibility | Recheck previously cached GEO results. A satellite below the local horizon can have no windows for the entire query. Events near peaks or minima can now differ from earlier results. |
+| Ground visibility | A satellite below the local horizon can have no windows for the entire query. A short peak between samples can still be missed. |
 | Sampling | Numeric ephemeris intervals and diagnostic scan steps use milliseconds and must be finite and at least 1 ms. The satellite-to-satellite step uses **seconds** and must be finite and positive. Very short events may fall between samples. |
 | Limits | Both window searches use size-dependent automatic budgets capped at 1,000,000 iterations. A numeric limit, including 99,999, requests a hard cap. Use `setIterationLimit('auto')` to restore automatic selection. The numeric getter alone cannot distinguish modes. |
 

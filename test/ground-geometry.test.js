@@ -1,4 +1,4 @@
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { geo, iss, station, start, overhead } = require('./orbits');
 
 // Use only the TEME position from the SDK. Reconstruct GMST, WGS84

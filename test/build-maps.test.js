@@ -3,14 +3,14 @@ const path = require('node:path');
 
 test('the legacy browser ESM bundle matches the public ESM entry', () => {
   const read = extension => fs.readFileSync(
-    path.resolve(__dirname, '../dist/jspredict-dc.esm.' + extension), 'utf8',
+    path.resolve(__dirname, '../dist/orbit.esm.' + extension), 'utf8',
   ).split('//# sourceMappingURL=')[0];
   expect(read('js') === read('mjs')).toBe(true);
 });
 
 test.each(['esm.mjs', 'esm.js', 'cjs.js', 'umd.js', 'amd.js'])(
   '%s maps use portable source paths and LF source text', format => {
-    const file = 'jspredict-dc.' + format;
+    const file = 'orbit.' + format;
     const dist = path.resolve(__dirname, '../dist');
     const map = JSON.parse(fs.readFileSync(path.join(dist, file + '.map'), 'utf8'));
     expect(map.file).toBe(file);

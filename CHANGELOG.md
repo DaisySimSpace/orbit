@@ -2,7 +2,12 @@
 
 ## 1.0.0 (unreleased)
 
-First planned release of `@daisyspace/orbit`. The new package starts its own version series and inherits the public API from `jspredict-dc@3.0.2`. See the [migration guide](MIGRATION.md) for updated imports, a GEO example and caller-visible behavior changes.
+Orbit provides satellite tracking, ephemeris generation, pass prediction and line-of-sight analysis for JavaScript and TypeScript. See the [quick start](README.md#quick-start) and [input and result conventions](USAGE.md).
+
+### Package entry points
+
+- Import the default SDK from `@daisyspace/orbit` or use `require` with the same package name. TypeScript users can import the `OrbitAPI` interface.
+- Direct file consumers should update references to `orbit.js`, `dist/orbit.*` and `types/orbit.d.ts`. The UMD browser global is `DaisySpaceOrbit`.
 
 ### Calculation changes
 

@@ -9,14 +9,14 @@ npm run verify
 
 The full command type-checks declarations, rebuilds the bundles, compares tracked outputs against HEAD, runs all Jest suites, installs a local tarball in a temporary consumer, checks both module systems, compiles a strict TypeScript example and runs repeated workloads. npm needs registry access or a populated cache for installation. No publish step is involved.
 
-The workflow retains `build/jest.json` and `build/benchmark.json` for 14 days per Node version. Review the [release checklist](RELEASE_CHECKLIST.md) separately. The current migration package is private.
+The workflow retains `build/jest.json` and `build/benchmark.json` for 14 days per Node version. Review the [release checklist](RELEASE_CHECKLIST.md) separately. The release candidate has npm publication disabled.
 
 | Focused command | Evidence |
 | --- | --- |
 | `npm run test:l1` | Vallado TEME states, TLE epochs, UTC, OMM format equivalence |
 | `npm run test:l2` | Independent observation and pass data, ENU reconstruction, grazing cases |
 | `npm run test:l3` | Inter-satellite geometry, invalid input, failed propagation and boundaries |
-| `npm run test:l4` | Built package exports, declarations and consumer behavior. Build first. |
+| `npm run test:l4` | Packed ESM, CommonJS, strict TypeScript and output checks for all six examples across both READMEs. Build first. |
 | `npm run test:l5` | Long-window completeness and repeatable workloads |
 
 Focused commands select subsets. The full Jest run also checks legacy aliases, examples, source maps and package policy. Run `npm run benchmark` for the six isolated workloads. See [benchmark methodology](BENCHMARK.md) for timer boundaries and memory interpretation.

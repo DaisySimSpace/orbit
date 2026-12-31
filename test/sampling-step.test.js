@@ -1,4 +1,4 @@
-const api = require('../jspredict-dc');
+const api = require('../orbit');
 const { iss, station, start } = require('./orbits');
 const args = [iss, station, start, start + 3];
 const debug = scanStepMs => api.findTransitsDebug(...args, 0, 0, { scanStepMs }).diagnostics;

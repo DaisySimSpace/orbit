@@ -12,29 +12,29 @@ export default [
     input: 'src/bundle.mjs',
     output: [
       {
-        file: 'dist/jspredict-dc.esm.mjs',
+        file: 'dist/orbit.esm.mjs',
         format: 'esm',
         sourcemap: true,
       },
       {
-        file: 'dist/jspredict-dc.esm.js',
+        file: 'dist/orbit.esm.js',
         format: 'esm',
         sourcemap: true,
       },
       {
-        file: 'dist/jspredict-dc.cjs.js',
+        file: 'dist/orbit.cjs.js',
         format: 'cjs',
         sourcemap: true,
         exports: 'named'
       },
       {
-        file: 'dist/jspredict-dc.umd.js',
+        file: 'dist/orbit.umd.js',
         format: 'umd',
-        name: 'jspredict_dc',
+        name: 'DaisySpaceOrbit',
         sourcemap: true,
       },
       {
-        file: 'dist/jspredict-dc.amd.js',
+        file: 'dist/orbit.amd.js',
         format: 'amd',
         sourcemap: true,
       }
@@ -57,8 +57,8 @@ export default [
   },
   // 类型声明构建
   // {
-  //   input: 'types/jspredict-dc.d.ts',
-  //   output: [{ file: 'dist/jspredict-dc.d.ts', format: 'es' }],
+  //   input: 'types/orbit.d.ts',
+  //   output: [{ file: 'dist/orbit.d.ts', format: 'es' }],
   //   plugins: [dts()]
   // }
 ];

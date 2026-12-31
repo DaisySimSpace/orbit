@@ -20,7 +20,7 @@ test.each(['1.2.3-rc.1', '1.2.3+build', '01.2.3', '1.2'])('rejects tag for %s', 
 });
 
 test('rejects private packages, a different name and registry overrides', () => {
-  for (const change of [{ private: true }, { name: 'jspredict-dc' }, { publishConfig: { tag: 'next' } }]) {
+  for (const change of [{ private: true }, { name: '@daisyspace/other' }, { publishConfig: { tag: 'next' } }]) {
     expect(() => checkRelease(event, release, { ...pkg, ...change })).toThrow();
   }
 });
