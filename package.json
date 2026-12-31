@@ -29,7 +29,11 @@
   ],
   "scripts": {
     "build": "rollup -c",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "test:l1": "jest --runInBand -t L1",
+    "test:l2": "jest --runInBand l2-ground ground-geometry",
+    "test:l3": "jest --runInBand l3-link satellite-step numeric-inputs sampling-step search-propagation tle-validation transit-range transit-limit",
+    "test:l4": "node scripts/test-consumer.mjs"
   },
   "keywords": [
     "satellite",
@@ -51,6 +55,7 @@
     "@types/jest": "^29.5.14",
     "jest": "^29.7.0",
     "rollup": "^4.41.1",
-    "rollup-plugin-dts": "^6.2.1"
+    "rollup-plugin-dts": "^6.2.1",
+    "typescript": "5.8.3"
   }
 }

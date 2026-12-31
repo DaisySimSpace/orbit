@@ -29,4 +29,17 @@ const args = [tle, [0, 0, 0], '2026-04-20T08:27:14Z']
 const observed = cjs.observeAt(...args)
 assert.ok(Number.isFinite(observed.elevation))
 assert.deepEqual(esm.observeAt(...args), observed)
+const start = Date.parse(args[2])
+for (const api of [esm, cjs]) {
+  const query = [tle, [0, 90, 0], start, start + 90000]
+  api.setIterationLimit(2)
+  assert.throws(() => api.visibilityWindows(...query), /iteration limit/i)
+  assert.throws(() => api.setMax(0.1), RangeError)
+  assert.equal(api.setMax(), 2)
+  assert.equal(api.setMax('auto'), 99999)
+  assert.deepEqual(api.groundVisibilityWindows(...query), [[start, query[3]]])
+  assert.deepEqual(api.transits(...query, 0, 0), [])
+  assert.throws(() => api.findTransits(...query, NaN), RangeError)
+  assert.throws(() => api.ephemeris(...query, 0.1), RangeError)
+}
 console.log('Verified packed ESM and CommonJS entry points for', manifest.version)
