@@ -1679,17 +1679,20 @@ function computeTransitMetrics(source, observerLocation, startMs, endMs, peak) {
   };
 }
 
+function transitLimit(value) {
+  const limit = value ?? require('./runtime').maxIterations;
+  if (!Number.isInteger(limit) || limit < 0) {
+    throw new RangeError('maxTransits must be a non-negative integer');
+  }
+  return limit;
+}
+
 // 搜索指定时间段内的所有过境窗口。
 function findTransits(source, observerLocation, start, end, minElevation, maxTransits = DEFAULT_MAX_TRANSITS) {
   const [startMs, endMs] = timeRange(start, end);
   const satrec = toSatrec(source);
   const threshold = minElevation == null ? 4 : minElevation;
-  const effectiveMaxTransits = maxTransits == null ? require('./runtime').maxIterations : maxTransits;
   const normalizedObserver = requireObserverLocation(observerLocation, 'findTransits');
-
-  if (!Number.isFinite(effectiveMaxTransits) || effectiveMaxTransits < 0) {
-    throw new Error('maxTransits must be a non-negative number');
-  }
 
   const result = searchTransits(
     satrec,
@@ -1697,7 +1700,7 @@ function findTransits(source, observerLocation, start, end, minElevation, maxTra
     startMs,
     endMs,
     threshold,
-    effectiveMaxTransits,
+    transitLimit(maxTransits),
   );
 
   return completedTransits(result);
@@ -1886,13 +1889,8 @@ function findTransitsDebug(
   const [startMs, endMs] = timeRange(start, end);
   const satrec = toSatrec(source);
   const threshold = minElevation == null ? 4 : minElevation;
-  const effectiveMaxTransits = maxTransits == null ? require('./runtime').maxIterations : maxTransits;
   const normalizedObserver = requireObserverLocation(observerLocation, 'findTransitsDebug');
   const scanStepMs = toDurationMs(options.scanStepMs, 60 * 1000);
-
-  if (!Number.isFinite(effectiveMaxTransits) || effectiveMaxTransits < 0) {
-    throw new Error('maxTransits must be a non-negative number');
-  }
 
   const searchResult = searchTransits(
     satrec,
@@ -1900,7 +1898,7 @@ function findTransitsDebug(
     startMs,
     endMs,
     threshold,
-    effectiveMaxTransits,
+    transitLimit(maxTransits),
   );
 
   const diagnostics = scanTransitDiagnostics(

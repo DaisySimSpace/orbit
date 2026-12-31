@@ -161,7 +161,7 @@ Estimates orbital period from the input orbit or from a Cartesian radius.
 - `setDebugIntervalLogging(open)` legacy alias
 
 These functions control the iterative search behavior and the optional debug logging.
-`findTransits` and `findTransitsDebug` use `DEFAULT_MAX_TRANSITS = 100` unless you pass an explicit value. For multi-day windows, dense LEO scenarios, or `minElevation=0`, pass a larger number explicitly.
+`findTransits`, `transits` and `findTransitsDebug` default to `DEFAULT_MAX_TRANSITS = 100`. Set `maxTransits` to a non-negative integer. Zero returns no passes, including any pass already in progress. Fractional limits previously rounded up in practice and now throw `RangeError`. Only positive-duration passes count toward the limit.
 
 ## All exported APIs
 

@@ -134,7 +134,7 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 - `printIntervalInfo(open)`
 
 用于控制搜索算法的最大迭代次数和调试日志输出。
-`findTransits` 和 `findTransitsDebug` 在未显式传入 `maxTransits` 时默认使用 `DEFAULT_MAX_TRANSITS = 100`。如果你搜索的是多天窗口、低仰角阈值或高频 LEO 目标，建议主动传更大的值。
+`findTransits`、`transits` 和 `findTransitsDebug` 默认使用 `DEFAULT_MAX_TRANSITS = 100`。`maxTransits` 应为非负整数。传入零时，即使过境正在进行也不返回记录。旧版对小数的实际效果是向上取整，现在会抛出 `RangeError`。只有持续时间大于零的过境才计入上限。
 
 ## 全部导出 API
 
