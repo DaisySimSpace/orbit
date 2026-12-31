@@ -17,6 +17,11 @@ export default [
         sourcemap: true,
       },
       {
+        file: 'dist/jspredict-dc.esm.js',
+        format: 'esm',
+        sourcemap: true,
+      },
+      {
         file: 'dist/jspredict-dc.cjs.js',
         format: 'cjs',
         sourcemap: true,

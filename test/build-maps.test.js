@@ -1,7 +1,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-test.each(['esm.mjs', 'cjs.js', 'umd.js', 'amd.js'])(
+test('the legacy browser ESM bundle matches the public ESM entry', () => {
+  const read = extension => fs.readFileSync(
+    path.resolve(__dirname, '../dist/jspredict-dc.esm.' + extension), 'utf8',
+  ).split('//# sourceMappingURL=')[0];
+  expect(read('js') === read('mjs')).toBe(true);
+});
+
+test.each(['esm.mjs', 'esm.js', 'cjs.js', 'umd.js', 'amd.js'])(
   '%s maps use portable source paths and LF source text', format => {
     const file = 'jspredict-dc.' + format;
     const dist = path.resolve(__dirname, '../dist');
