@@ -2,4 +2,9 @@
 module.exports = {
   printIntervalInfo: false,
   maxIterations: 99999,
+  // An explicit limit, even 99999, takes precedence over automatic sizing.
+  windowIterationLimit: null,
+  windowBudget(required) {
+    return this.windowIterationLimit ?? Math.min(required, 1000000);
+  },
 };

@@ -8,6 +8,7 @@ const {
 
 const observerWarningCache = new Set();
 const DEFAULT_MAX_TRANSITS = 100;
+const TRANSIT_STEP_MS = 30000;
 
 // 将输入值判断为普通对象，避免把数组、Date 或其它宿主对象误当成结构化配置。
 function isPlainObject(value) {
@@ -1637,10 +1638,17 @@ function findTransits(source, observerLocation, start, end, minElevation, maxTra
     effectiveMaxTransits,
   );
 
+  return completedTransits(result);
+}
+
+function completedTransits(result) {
+  if (result.terminationReason === 'maxIterationsReached') {
+    throw new RangeError('Ground search iteration limit exceeded');
+  }
   return result.transits;
 }
 
-function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, maxTransits) {
+function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, maxTransits, windowsOnly = false) {
   if (maxTransits === 0) {
     return {
       transits: [],
@@ -1650,15 +1658,29 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
     };
   }
   const transits = [];
-  const stepMs = 30 * 1000;
+  const stepMs = TRANSIT_STEP_MS;
   let prevTime = startMs;
   let prevObs = getObservedElevation(satrec, observerLocation, prevTime);
   let iterations = 0;
   let terminationReason = 'windowEnded';
   let lastScanTime = startMs;
-  const maxIterations = require('./runtime').maxIterations;
+  const runtime = require('./runtime');
+  const steps = Math.ceil((endMs - startMs) / stepMs);
+  const maxIterations = windowsOnly ? runtime.windowBudget(steps) : runtime.maxIterations;
+  if (windowsOnly && steps > maxIterations) {
+    throw new RangeError('Ground search iteration limit exceeded');
+  }
   let inTransit = Boolean(prevObs && prevObs.elevation >= minElevation);
   let transitStart = inTransit ? startMs : null;
+
+  function finishTransit(end) {
+    if (windowsOnly) {
+      transits.push([transitStart, end]);
+    } else {
+      const metrics = computeTransitMetrics(satrec, observerLocation, transitStart, end);
+      transits.push({ start: transitStart, end, ...metrics, duration: end - transitStart });
+    }
+  }
 
   while (prevObs && prevTime < endMs && iterations < maxIterations && transits.length < maxTransits) {
     const currentTime = Math.min(prevTime + stepMs, endMs);
@@ -1677,18 +1699,7 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
 
     if (inTransit && prevObs.elevation >= minElevation && currentObs.elevation < minElevation) {
       const exitObs = refineElevationCrossing(satrec, observerLocation, prevTime, currentTime, minElevation);
-      const transitEnd = exitObs ? exitObs.timestamp : currentTime;
-      const metrics = computeTransitMetrics(satrec, observerLocation, transitStart, transitEnd);
-      transits.push({
-        start: transitStart,
-        end: transitEnd,
-        maxElevation: metrics.maxElevation,
-        apexAzimuth: metrics.apexAzimuth,
-        apexTime: metrics.apexTime,
-        maxAzimuth: metrics.maxAzimuth,
-        minAzimuth: metrics.minAzimuth,
-        duration: transitEnd - transitStart,
-      });
+      finishTransit(exitObs ? exitObs.timestamp : currentTime);
       inTransit = false;
       transitStart = null;
     }
@@ -1698,24 +1709,17 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
     iterations += 1;
   }
 
-  if (inTransit && transitStart != null && prevObs) {
-    const transitEnd = Math.min(prevTime, endMs);
-    const metrics = computeTransitMetrics(satrec, observerLocation, transitStart, transitEnd);
-    transits.push({
-      start: transitStart,
-      end: transitEnd,
-      maxElevation: metrics.maxElevation,
-      apexAzimuth: metrics.apexAzimuth,
-      apexTime: metrics.apexTime,
-      maxAzimuth: metrics.maxAzimuth,
-      minAzimuth: metrics.minAzimuth,
-      duration: transitEnd - transitStart,
-    });
+  // Only the actual query boundary may clip a still-open pass.
+  if (inTransit && prevTime === endMs) {
+    finishTransit(endMs);
+  }
+  if (windowsOnly && prevTime < endMs) {
+    throw new Error('Satellite propagation failed during ground visibility search');
   }
 
   if (transits.length >= maxTransits) {
     terminationReason = 'maxTransitsReached';
-  } else if (iterations >= maxIterations) {
+  } else if (prevTime < endMs && iterations >= maxIterations) {
     terminationReason = 'maxIterationsReached';
   } else if (transits.length === 0) {
     terminationReason = 'noTransitPredicted';
@@ -1846,7 +1850,7 @@ function transitSegment(source, observerLocation, start, end) {
     0,
     1,
   );
-  return result.transits[0] || null;
+  return completedTransits(result)[0] || null;
 }
 
 // 计算观测者在整个时间段内的可见窗口，输出起止时间戳数组。
@@ -1854,12 +1858,8 @@ function visibilityWindows(source, observerLocation, start, end) {
   const normalizedObserver = requireObserverLocation(observerLocation, 'visibilityWindows');
 
   // A reachable latitude alone does not establish line of sight, even for GEO.
-  const transits = findTransits(source, normalizedObserver, start, end, 0);
-  if (!transits || transits.length === 0) {
-    return [];
-  }
-
-  return transits.map((transit) => [transit.start, transit.end]);
+  const [startMs, endMs] = timeRange(start, end);
+  return searchTransits(toSatrec(source), normalizedObserver, startMs, endMs, 0, Infinity, true).transits;
 }
 
 // 语义更清晰的地面可见窗口命名，保留 visibilityWindows 兼容入口。

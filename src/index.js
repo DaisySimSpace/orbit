@@ -12,6 +12,7 @@ function setMax(max) {
   }
 
   runtime.maxIterations = Math.floor(max);
+  runtime.windowIterationLimit = runtime.maxIterations;
   return runtime.maxIterations;
 }
 
