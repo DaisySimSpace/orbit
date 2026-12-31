@@ -211,4 +211,4 @@ const elements = jspredict.parseOrbitElements(tle);
 
 ## 协议
 
-MIT
+[BSD-3-Clause](LICENSE)。打包的 satellite.js 授权信息见[第三方许可说明](THIRD_PARTY_NOTICES.md)。

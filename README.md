@@ -250,4 +250,4 @@ The repository root demo page uses Cesium in the browser, but Cesium is not a pa
 
 ## License
 
-MIT
+[BSD-3-Clause](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for the bundled satellite.js license.

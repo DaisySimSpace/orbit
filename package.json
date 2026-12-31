@@ -2,7 +2,7 @@
   "name": "jspredict-dc",
   "version": "3.0.2",
   "description": "Satellite propagation and visibility utilities built on satellite.js.",
-  "license": "MIT",
+  "license": "BSD-3-Clause",
   "main": "jspredict-dc.js",
   "module": "dist/jspredict-dc.esm.mjs",
   "types": "types/jspredict-dc.d.ts",
@@ -24,7 +24,8 @@
     "jspredict-dc.js",
     "README.md",
     "README.zh-CN.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "build": "rollup -c",
