@@ -26,6 +26,31 @@ test.each([
   expect(() => api.parseTle(tle)).toThrow(/TLE/);
 });
 
+test.each([
+  ['26000', '2025-12-31T04:57:36.000Z'],
+  ['26  1', '2026-01-01T04:57:36.000Z'],
+  ['26 11', '2026-01-11T04:57:36.000Z'],
+])('R-03: accept epoch %s without changing its UTC meaning', (epoch, utc) => {
+  const tle = { line1: checked(line1.replace('26111', epoch)), line2 };
+  expect(api.parseTle(tle).epoch).toBe(utc);
+});
+
+test.each([[44], [53], [44, 53]].map(fields => [fields]))(
+  'R-03: blank exponent fields %j propagate as zero while preserving raw input', fields => {
+    const fill = value => checked(fields.reduce((line, offset) =>
+      line.slice(0, offset) + value + line.slice(offset + 8), line1));
+    const blank = fill('        ');
+    const zero = fill(' 00000+0');
+    const source = api.fromTle(blank, line2);
+    expect(api.parseTle(source).raw.line1).toBe(blank);
+    const explicit = { line1: zero, line2 };
+    expect(api.parseOrbitElements(source)).toEqual(api.parseOrbitElements(explicit));
+    const actual = api.observeAt(source, station, start);
+    expect(actual).not.toBeNull();
+    expect(actual).toEqual(api.observeAt(explicit, station, start));
+  },
+);
+
 test('BUG-05: object, normalized and split TLE input enforce the same checks', () => {
   const bad = { line1, line2: line2.slice(0, -1) + '0' };
   expect(() => api.fromTle(bad.line1, bad.line2)).toThrow(/checksum/i);

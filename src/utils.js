@@ -482,11 +482,12 @@ function validateTle({ line1, line2 }) {
   }
   const year = Number(line1.slice(18, 20));
   const day = Number(line1.slice(20, 32));
-  if (!/^\d{5}\.\d{8}$/.test(line1.slice(18, 32)) ||
-      day < 1 || day >= (year % 4 === 0 ? 367 : 366)) {
+  // Day 000 is December 31 of the preceding year. Day padding may be spaces.
+  if (!/^\d{2} *\d+\.\d{8}$/.test(line1.slice(18, 32)) ||
+      day >= (year % 4 === 0 ? 367 : 366)) {
     throw new Error('Invalid TLE epoch');
   }
-  const exponential = /^[ +\-]\d{5}[+\-]\d$/;
+  const exponential = /^(?:[ +\-]\d{5}[+\-]\d| {8})$/;
   if (!/^[ +\-]\.\d{8}$/.test(line1.slice(33, 43)) ||
       !exponential.test(line1.slice(44, 52)) || !exponential.test(line1.slice(53, 61))) {
     throw new Error('Invalid TLE drag or mean motion derivatives');
@@ -681,7 +682,14 @@ function toSatrec(source) {
   }
 
   if (normalized.kind === 'tle') {
-    return satelliteLib.twoline2satrec(normalized.tle.line1, normalized.tle.line2);
+    const { line1, line2 } = normalized.tle;
+    // TLE fields 1.10 and 1.11 may be blank. satellite.js needs explicit zeros.
+    const exponent = offset => {
+      const field = line1.slice(offset, offset + 8);
+      return field === '        ' ? ' 00000+0' : field;
+    };
+    const input = line1.slice(0, 44) + exponent(44) + ' ' + exponent(53) + line1.slice(61);
+    return satelliteLib.twoline2satrec(input, line2);
   }
 
   if (normalized.kind === 'omm') {
