@@ -1370,24 +1370,42 @@ function adaptiveStep(eci1, eci2, isVisible, defaultStep) {
   return isVisible ? defaultStep : Math.min(defaultStep, adaptiveStepValue / 2);
 }
 
+function timeRange(start, end) {
+  if (start == null || end == null) {
+    throw new TypeError('Both start and end times are required');
+  }
+  const startMs = toMillis(start);
+  const endMs = toMillis(end);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+    throw new RangeError('Invalid time range: end must be later than start');
+  }
+  return [startMs, endMs];
+}
+
 // 计算两个轨道源之间在给定时间段内的相互可见窗口。
 function satelliteVisibilityWindows(source1, source2, start, end, stepSeconds = 60) {
+  if (!Number.isFinite(stepSeconds) || stepSeconds <= 0) {
+    throw new RangeError('stepSeconds must be a positive finite number');
+  }
+  const [startMs, endMs] = timeRange(start, end);
   const satrec1 = toSatrec(source1);
   const satrec2 = toSatrec(source2);
-  const startDate = toDate(start);
-  const endDate = toDate(end);
   const windows = [];
-  let current = new Date(startDate.getTime());
+  let current = new Date(startMs);
   let isVisible = false;
   let windowStart = null;
   const maxIterations = require('./runtime').maxIterations;
 
-  while (current <= endDate && windows.length < maxIterations) {
+  let iterations = 0;
+  while (current.getTime() <= endMs) {
+    if (++iterations > maxIterations) {
+      throw new RangeError('Satellite visibility iteration limit exceeded');
+    }
     const eci1 = getPropagation(current, satrec1);
     const eci2 = getPropagation(current, satrec2);
 
-    if (!eci1.position || !eci2.position) {
-      break;
+    if (!eci1 || !eci2 || !eci1.position || !eci2.position) {
+      throw new Error('Satellite propagation failed during visibility search');
     }
 
     const visible = isSatToSatVisible(eci1.position, eci2.position);
@@ -1400,12 +1418,15 @@ function satelliteVisibilityWindows(source1, source2, start, end, stepSeconds = 
       windowStart = null;
     }
 
+    if (current.getTime() === endMs) break;
     const nextStep = adaptiveStep(eci1, eci2, visible, stepSeconds);
-    current = new Date(current.getTime() + nextStep * 1000);
+    // Date truncates fractional milliseconds. Always advance to a distinct sample.
+    const stepMs = Math.max(1, Math.floor(nextStep * 1000));
+    current = new Date(Math.min(endMs, current.getTime() + stepMs));
   }
 
-  if (isVisible && windowStart != null) {
-    windows.push([windowStart, endDate.getTime()]);
+  if (isVisible && windowStart != null && windowStart < endMs) {
+    windows.push([windowStart, endMs]);
   }
 
   return windows;
