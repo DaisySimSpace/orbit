@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { resolve as absolute, sep } from 'node:path';
 import resolve from '@rollup/plugin-node-resolve';
 import commonjs from '@rollup/plugin-commonjs';
 import json from '@rollup/plugin-json';
@@ -7,7 +9,7 @@ import terser from '@rollup/plugin-terser';
 export default [
   // JS 构建
   {
-    input: 'src/index.js',
+    input: 'src/bundle.mjs',
     output: [
       {
         file: 'dist/jspredict-dc.esm.mjs',
@@ -33,6 +35,15 @@ export default [
       }
     ],
     plugins: [
+      {
+        name: 'portable-source-text',
+        async load(id) {
+          if (id.startsWith(absolute('src') + sep) && /\.(?:mjs|js)$/.test(id)) {
+            return (await readFile(id, 'utf8')).replace(/\r\n/g, '\n');
+          }
+          return null;
+        },
+      },
       resolve(),
       commonjs(),
       json(),
