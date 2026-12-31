@@ -1562,19 +1562,12 @@ function ephemeris(source, observerLocation, start, end, interval) {
 function getObservedElevation(source, observerLocation, timeMs) {
   const observation = observeAt(source, observerLocation, timeMs);
   if (!observation || !Number.isFinite(observation.elevation)) {
-    return null;
+    throw new Error(`Satellite propagation failed during ground search at ${timeMs} ms UTC`);
   }
   return observation;
 }
 
 function chooseCloserToThreshold(left, right, threshold) {
-  if (!left) {
-    return right;
-  }
-  if (!right) {
-    return left;
-  }
-
   return Math.abs(left.elevation - threshold) <= Math.abs(right.elevation - threshold)
     ? left
     : right;
@@ -1588,9 +1581,6 @@ function refineElevationCrossing(source, observerLocation, leftObs, rightObs, th
   while ((rightTime - leftTime) > toleranceMs && iterations < 25) {
     const midTime = Math.floor((leftTime + rightTime) / 2);
     const midObs = getObservedElevation(source, observerLocation, midTime);
-    if (!midObs) {
-      break;
-    }
 
     const leftDelta = leftObs.elevation - threshold;
     const midDelta = midObs.elevation - threshold;
@@ -1620,7 +1610,6 @@ function refineExtremum(source, observer, left, right, direction = 1) {
   let best = better(left, right) ? left : right;
   function sample(time) {
     const obs = getObservedElevation(source, observer, time);
-    if (!obs) throw new Error('Satellite propagation failed during extremum search');
     if (better(obs, best)) best = obs;
     return obs;
   }
@@ -1727,7 +1716,7 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
   let prevTime = startMs;
   const initialObs = getObservedElevation(satrec, observerLocation, prevTime);
   let prevObs = initialObs;
-  let searchMax = initialObs?.elevation ?? -Infinity;
+  let searchMax = initialObs.elevation;
   let iterations = 0;
   let terminationReason = 'windowEnded';
   let lastScanTime = startMs;
@@ -1765,14 +1754,10 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
     }
   }
 
-  while (prevObs && prevTime < endMs && iterations < maxIterations && transits.length < maxTransits) {
+  while (prevTime < endMs && iterations < maxIterations && transits.length < maxTransits) {
     const currentTime = Math.min(prevTime + stepMs, endMs);
     const currentObs = getObservedElevation(satrec, observerLocation, currentTime);
     lastScanTime = currentTime;
-    if (!currentObs) {
-      terminationReason = 'noTransitPredicted';
-      break;
-    }
 
     searchMax = Math.max(searchMax, currentObs.elevation);
     const wasVisible = prevObs.elevation >= minElevation;
@@ -1808,9 +1793,6 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
   // Only the actual query boundary may clip a still-open pass.
   if (prevTime === endMs && prevObs.elevation >= minElevation && transits.length < maxTransits) {
     finishTransit(entry, null);
-  }
-  if (windowsOnly && prevTime < endMs) {
-    throw new Error('Satellite propagation failed during ground visibility search');
   }
 
   if (transits.length >= maxTransits) {
@@ -1851,10 +1833,7 @@ function scanTransitDiagnostics(satrec, observerLocation, startMs, endMs, stepMs
   const maxIterations = require('./runtime').maxIterations;
 
   while (current <= endMs && iterations < maxIterations) {
-    const observed = observeAt(satrec, observerLocation, current);
-    if (!observed) {
-      break;
-    }
+    const observed = getObservedElevation(satrec, observerLocation, current);
 
     diagnostics.sampledPoints += 1;
     if (Number.isFinite(observed.elevation)) {

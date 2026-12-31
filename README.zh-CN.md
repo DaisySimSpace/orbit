@@ -111,7 +111,7 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 - `transitSegment(source, observerLocation, start, end)`
 
 用于搜索地面观测者的可见过境窗口。
-`findTransitsDebug` 返回过境搜索和诊断采样中观测到的最高仰角。`sampledPoints` 仅统计按 `scanStepMs` 进行的诊断采样。搜索会在 30 秒粗采样点之间细查局部峰值，假定每个细查区间只有一个峰，无法保证检出所有擦地平线过境。
+`findTransitsDebug` 返回过境搜索和诊断采样中观测到的最高仰角。`sampledPoints` 仅统计按 `scanStepMs` 进行的诊断采样。搜索会在 30 秒粗采样点之间细查局部极大值和极小值，假定每个细查区间只有一个极值，无法保证检出所有擦地平线过境或短暂遮挡。
 
 ### 可见窗口
 
@@ -120,6 +120,8 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 - `satelliteVisibilityWindows(source1, source2, start, end, stepSeconds?)`
 
 前者计算地面观测窗口，后者计算两颗卫星之间的互见窗口。
+
+过境和可见窗口查询中，必要的传播计算失败会抛出 `Error`，诊断采样也遵循这一规则。成功查询但没有过境时，`findTransits` 返回空数组，`transitSegment` 返回 `null`。单时刻 `observeAt` 在传播失败时仍返回 `null`。
 
 ### 轨道周期
 
@@ -131,9 +133,9 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 ### 运行时配置
 
 - `setIterationLimit(max)`
+- `printIntervalInfo(open)`
 
 调用 `setIterationLimit('auto')` 可恢复地面和星间窗口的自动预算（最多 100 万次扫描），其他搜索恢复默认的 99,999 次。无参数读取始终返回数字。写回 `99999` 会启用显式限额，即使该数字来自默认配置。`setMax` 别名行为相同。
-- `printIntervalInfo(open)`
 
 用于控制搜索算法的最大迭代次数和调试日志输出。
 `findTransits`、`transits` 和 `findTransitsDebug` 默认使用 `DEFAULT_MAX_TRANSITS = 100`。`maxTransits` 应为非负整数。传入零时，即使过境正在进行也不返回记录。旧版对小数的实际效果是向上取整，现在会抛出 `RangeError`。只有持续时间大于零的过境才计入上限。
