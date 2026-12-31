@@ -46,11 +46,6 @@ function toDate(value) {
   throw new Error('Invalid time value');
 }
 
-// 将时间对象转换成毫秒时间戳，便于做窗口比较和差值计算。
-function toMillis(value) {
-  return toDate(value).getTime();
-}
-
 // 把 number、字符串或者“单位对象”都折算成毫秒长度，方便星历采样复用同一套入口。
 function toDurationMs(interval, fallbackMs = 60 * 1000) {
   if (interval == null) {
@@ -1455,13 +1450,26 @@ function adaptiveStep(eci1, eci2, isVisible, defaultStep) {
   return isVisible ? defaultStep : Math.min(defaultStep, adaptiveStepValue / 2);
 }
 
+function rangeEndpoint(value, name) {
+  const raw = typeof value === 'object' && typeof value.valueOf === 'function'
+    ? value.valueOf() : value;
+  if (typeof raw !== 'number' && typeof value !== 'string') {
+    throw new TypeError(`Unsupported ${name} time type`);
+  }
+  const ms = new Date(raw).getTime();
+  if (!Number.isFinite(ms)) {
+    throw new RangeError(`Invalid ${name} time`);
+  }
+  return ms;
+}
+
 function timeRange(start, end) {
   if (start == null || end == null) {
     throw new TypeError('Both start and end times are required');
   }
-  const startMs = toMillis(start);
-  const endMs = toMillis(end);
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+  const startMs = rangeEndpoint(start, 'start');
+  const endMs = rangeEndpoint(end, 'end');
+  if (endMs <= startMs) {
     throw new RangeError('Invalid time range: end must be later than start');
   }
   return [startMs, endMs];
