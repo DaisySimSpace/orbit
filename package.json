@@ -33,7 +33,9 @@
     "test:l1": "jest --runInBand -t L1",
     "test:l2": "jest --runInBand l2-ground ground-geometry",
     "test:l3": "jest --runInBand l3-link satellite-step numeric-inputs sampling-step search-propagation tle-validation transit-range transit-limit",
-    "test:l4": "node scripts/test-consumer.mjs"
+    "test:l4": "node scripts/test-consumer.mjs",
+    "test:l5": "jest --runInBand window-completeness && node scripts/stability.cjs",
+    "test:m3": "npm run build && npm test && npm run test:l4 && node scripts/stability.cjs"
   },
   "keywords": [
     "satellite",
