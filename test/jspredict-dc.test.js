@@ -327,6 +327,18 @@ describe('jspredict-dc v3', () => {
     expect(elements.orbitalPeriodSeconds).toBeGreaterThan(5000);
   });
 
+  test('L1: equivalent OMM representations preserve elements and UTC state vectors', () => {
+    const baseline = jspredict.parseOrbitElements(celestrakJsonArray);
+    for (const source of [celestrakXml, celestrakKvn, celestrakCsv]) {
+      expect(jspredict.parseOrbitElements(source)).toEqual(baseline);
+      for (const offset of [-3600000, 0, 86400000]) {
+        const time = Date.parse('2026-04-20T18:43:46.346Z') + offset;
+        expect(jspredict.observeAt(source, undefined, time).eci)
+          .toEqual(jspredict.observeAt(celestrakJsonArray, undefined, time).eci);
+      }
+    }
+  });
+
   test('all CelesTrak Obtain GP Data single-record formats can be normalized and propagated', () => {
     const formats = [
       { source: issTle, expectedKind: 'tle', expectedEpochPrefix: '2026-04-21T04:57:36', expectedName: 'ISS (ZARYA)' },
