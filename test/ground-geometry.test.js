@@ -46,6 +46,16 @@ test.each([
   expect(api.findTransitsDebug(...args).transits).toEqual(passes);
 });
 
+test('R-06: debug maximum includes a peak between diagnostic samples', () => {
+  const args = [iss, station, overhead - 15000, overhead + 15000];
+  const { transits, diagnostics } = api.findTransitsDebug(...args, 74);
+  expect(diagnostics.sampledPoints).toBe(1);
+  expect(diagnostics.maxElevationInWindow).toBe(transits[0].maxElevation);
+  const noPass = api.findTransitsDebug(...args, 75);
+  expect(noPass.transits).toEqual([]);
+  expect(noPass.diagnostics.maxElevationInWindow).toBe(transits[0].maxElevation);
+});
+
 test('R-06: an off-center subsecond pass survives and a near miss stays empty', () => {
   const args = [iss, station, overhead - 25000, overhead + 5000];
   const passes = api.findTransits(...args, 74.478);

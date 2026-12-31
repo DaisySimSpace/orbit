@@ -130,7 +130,7 @@ Generates repeated observations across a time window.
 - `getTransitSegment(...)` legacy alias
 
 Finds visible passes for a ground observer.
-`findTransitsDebug` returns both passes and diagnostics such as scan step, max elevation in the window, and near-horizon timestamps.
+`findTransitsDebug` reports the highest elevation observed during both the pass search and the diagnostic scan. `sampledPoints` counts only the diagnostic grid at `scanStepMs`. The search checks local peaks between 30-second samples. It assumes a single peak per refinement bracket and cannot guarantee detection of every grazing pass.
 
 ### Visibility windows
 

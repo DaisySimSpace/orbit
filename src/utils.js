@@ -1727,6 +1727,7 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
   let prevTime = startMs;
   const initialObs = getObservedElevation(satrec, observerLocation, prevTime);
   let prevObs = initialObs;
+  let searchMax = initialObs?.elevation ?? -Infinity;
   let iterations = 0;
   let terminationReason = 'windowEnded';
   let lastScanTime = startMs;
@@ -1759,6 +1760,7 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
     } else {
       if (short && !peak) peak = refinePeak(satrec, observerLocation, startObs, endObs);
       const metrics = computeTransitMetrics(satrec, observerLocation, transitStart, end, peak);
+      searchMax = Math.max(searchMax, metrics.maxElevation);
       transits.push({ start: transitStart, end, ...metrics, duration: end - transitStart });
     }
   }
@@ -1772,6 +1774,7 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
       break;
     }
 
+    searchMax = Math.max(searchMax, currentObs.elevation);
     const wasVisible = prevObs.elevation >= minElevation;
     const visible = currentObs.elevation >= minElevation;
     if (!wasVisible && visible) {
@@ -1786,6 +1789,7 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
       if ((rising && falling) || (!falling && currentTime === endMs)) {
         const left = falling && beforePrev ? beforePrev : prevObs;
         const peak = refinePeak(satrec, observerLocation, left, currentObs);
+        searchMax = Math.max(searchMax, peak.elevation);
         if (peak.elevation >= minElevation) {
           finishTransit([left, peak], [peak, currentObs], peak);
         }
@@ -1816,6 +1820,7 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
 
   return {
     transits,
+    searchMax,
     iterations,
     terminationReason,
     lastScanTime,
@@ -1908,6 +1913,12 @@ function findTransitsDebug(
     endMs,
     scanStepMs,
   );
+  // Keep the diagnostic grid count separate from observations made by the search.
+  if (Number.isFinite(searchResult.searchMax)) {
+    diagnostics.maxElevationInWindow = Math.max(
+      diagnostics.maxElevationInWindow ?? -Infinity, searchResult.searchMax,
+    );
+  }
 
   return {
     transits: searchResult.transits,

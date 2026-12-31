@@ -111,7 +111,7 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 - `transitSegment(source, observerLocation, start, end)`
 
 用于搜索地面观测者的可见过境窗口。
-`findTransitsDebug` 会同时返回过境结果与诊断信息（如扫描步长、窗口最大仰角、接近地平线时间点）。
+`findTransitsDebug` 返回过境搜索和诊断采样中观测到的最高仰角。`sampledPoints` 仅统计按 `scanStepMs` 进行的诊断采样。搜索会在 30 秒粗采样点之间细查局部峰值，假定每个细查区间只有一个峰，无法保证检出所有擦地平线过境。
 
 ### 可见窗口
 
