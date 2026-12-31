@@ -9,7 +9,7 @@ npm run verify
 
 The full command type-checks declarations, rebuilds the bundles, compares tracked outputs against HEAD, runs all Jest suites, installs a local tarball in a temporary consumer, checks both module systems, compiles a strict TypeScript example and runs repeated workloads. npm needs registry access or a populated cache for installation. No publish step is involved.
 
-The workflow retains `build/jest.json` and `build/benchmark.json` for 14 days per Node version. Review the [release checklist](RELEASE_CHECKLIST.md) separately. The release candidate has npm publication disabled.
+The workflow retains `build/jest.json` and `build/benchmark.json` for 14 days per Node version. Only a published stable GitHub Release can trigger npm publication. See the [release checklist](https://github.com/DaisySimSpace/orbit/blob/main/RELEASE_CHECKLIST.md).
 
 | Focused command | Evidence |
 | --- | --- |

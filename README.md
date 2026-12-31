@@ -21,18 +21,15 @@ Orbit is a JavaScript and TypeScript toolkit for satellite tracking and pass pre
 
 **When does the ISS first cross 10° elevation over Beijing on April 21, 2026 UTC?** The sample below uses fixed orbital data so you can reproduce the result offline after installation.
 
-Until the first npm release, build from source with Node.js 22, 24 or 26.
+Install the [npm package](https://www.npmjs.com/package/@daisyspace/orbit) in your project.
 
 ```bash
-git clone https://github.com/DaisySimSpace/orbit.git
-cd orbit
-npm ci --replace-registry-host=always
-npm run build
+npm install @daisyspace/orbit
 ```
 
 ### JavaScript (ES modules)
 
-Save as `passes.mjs` in the repository root and run `node passes.mjs`. The station tuple is latitude and longitude in degrees, then altitude in kilometers. The last two arguments request a 10° threshold and one pass.
+Save as `passes.mjs` in your project and run `node passes.mjs`. The station tuple is latitude and longitude in degrees, then altitude in kilometers. The last two arguments request a 10° threshold and one pass.
 
 ```js
 import orbit from '@daisyspace/orbit'
@@ -104,7 +101,14 @@ console.log((seconds / 60).toFixed(1) + ' min')
 97.1 min
 ```
 
-### Use in another project
+### Build from source
+
+```bash
+git clone https://github.com/DaisySimSpace/orbit.git
+cd orbit
+npm ci --replace-registry-host=always
+npm run build
+```
 
 Run `npm pack --ignore-scripts` at the repository root. In your application, run `npm install /path/to/daisyspace-orbit-1.0.0.tgz` using the generated file's actual path. Use the same imports shown above. A browser loading `dist/orbit.umd.js` as a classic script can access `DaisySpaceOrbit`.
 

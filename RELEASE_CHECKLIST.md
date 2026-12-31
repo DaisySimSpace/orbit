@@ -1,8 +1,8 @@
 # Release checklist
 
-## First release candidate
+## First release
 
-The 1.0.0 candidate retains `private: true` pending a separate release decision. See the [usage guide](USAGE.md) and [draft release notes](CHANGELOG.md).
+The maintainer authorized public npm publication of 1.0.0 separately from the GitHub migration. See the [usage guide](USAGE.md) and [release notes](CHANGELOG.md).
 
 - [x] The maintainer confirmed creation of the npm organization `daisyspace` and configuration of the GitHub Actions repository secret `NPM_TOKEN` in `DaisySimSpace/orbit`. Verification jobs do not use this secret.
 - [ ] Before an authorized release, confirm the publisher's scope access, token validity, expiration and write permissions for the intended package. The configuration record alone cannot verify these. Keep credentials out of build logs, test reports and pull request workflows.
@@ -18,8 +18,8 @@ The 1.0.0 candidate retains `private: true` pending a separate release decision.
 - [ ] Confirm the chosen version of `@daisyspace/orbit` is unused, agree on compatibility and access settings, and document changes in the release notes.
 - [ ] Review import paths and the public API. Explain propagation failures, invalid numeric input, sampling resolution, explicit iteration limits and the automatic reset in the release notes.
 - [ ] Confirm the release owner has resolved the licensing questions. Check the registry metadata, bundled dependencies, source maps, copyright, runtime dependency versions and notices.
-- [x] Set the package and both lockfile version fields to the agreed 1.0.0 and keep publication disabled.
-- [ ] After release approval, review removal of `private`, update the candidate wording in both READMEs and TESTING.md, and finalize the changelog.
+- [x] Set the package and both lockfile version fields to the agreed 1.0.0.
+- [x] After release approval, review removal of `private`, update the candidate wording in both READMEs and TESTING.md, and finalize the changelog.
 - [ ] From a clean checkout run `npm ci --replace-registry-host=always` and `npm run verify`. Require passing Node 22, 24 and 26 checks. Review the [numerical bounds](ACCURACY.md), JSON reports and [benchmark](BENCHMARK.md). Inspect any changed test data or tolerances.
 - [ ] Verify the 26-file archive against the reviewed manifest, check TypeScript and both runtime entry points, and record the exact commit, archive integrity and release notes. Do not include demo assets, test data or local reports.
 - [ ] Treat Git pushes, new tags and npm publication as separate authorized operations. This repository's verification workflow performs none of them.

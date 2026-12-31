@@ -1,8 +1,8 @@
-<a href="https://daisysimspace.github.io/orbit/"><img src="https://raw.githubusercontent.com/DaisySimSpace/orbit/main/demo/public/logo-light.png" width="100" height="100" alt="DaisySpace"></a>
+<a href="https://daisysimspace.github.io/orbit/zh/"><img src="https://raw.githubusercontent.com/DaisySimSpace/orbit/main/demo/public/logo-light.png" width="100" height="100" alt="DaisySpace"></a>
 
 # @daisyspace/orbit
 
-**[打开交互演示 · 回放国际空间站经过北京的过程](https://daisysimspace.github.io/orbit/)**
+**[打开交互演示 · 回放国际空间站经过北京的过程](https://daisysimspace.github.io/orbit/zh/)**
 
 **预测卫星何时经过地面站上空、天线该指向哪里，以及卫星能在地平线上方停留多久。**
 
@@ -21,18 +21,15 @@ Orbit 是面向 JavaScript 和 TypeScript 的卫星跟踪与过境预测工具�
 
 **在 2026 年 4 月 21 日这一天（UTC），从北京观测国际空间站，第一次仰角超过 10° 是什么时候？** 下面的示例使用固定轨道数据，安装依赖后即可离线复现。
 
-首个 npm 版本发布前，请使用 Node.js 22、24 或 26 从源码构建。
+在应用项目中安装 [npm 包](https://www.npmjs.com/package/@daisyspace/orbit)。
 
 ```bash
-git clone https://github.com/DaisySimSpace/orbit.git
-cd orbit
-npm ci --replace-registry-host=always
-npm run build
+npm install @daisyspace/orbit
 ```
 
 ### JavaScript（ES 模块）
 
-将代码保存为仓库根目录下的 `passes.mjs`，运行 `node passes.mjs`。地面站数组依次为纬度（度）、经度（度）和海拔（千米）。最后两个参数指定最低仰角为 10°，只取第一次过境。
+将代码保存为项目中的 `passes.mjs`，运行 `node passes.mjs`。地面站数组依次为纬度（度）、经度（度）和海拔（千米）。最后两个参数指定最低仰角为 10°，只取第一次过境。
 
 ```js
 import orbit from '@daisyspace/orbit'
@@ -104,7 +101,14 @@ console.log((seconds / 60).toFixed(1) + ' min')
 97.1 min
 ```
 
-### 在其他项目中使用
+### 从源码构建
+
+```bash
+git clone https://github.com/DaisySimSpace/orbit.git
+cd orbit
+npm ci --replace-registry-host=always
+npm run build
+```
 
 在仓库根目录运行 `npm pack --ignore-scripts`，然后在应用项目中运行 `npm install /path/to/daisyspace-orbit-1.0.0.tgz`，把路径换成实际生成的文件路径。安装后即可使用以上导入方式。浏览器通过普通脚本加载 `dist/orbit.umd.js` 后，可使用全局变量 `DaisySpaceOrbit`。
 

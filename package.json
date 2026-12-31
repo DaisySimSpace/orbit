@@ -1,6 +1,6 @@
 {
   "name": "@daisyspace/orbit",
-  "private": true,
+  "homepage": "https://daisysimspace.github.io/orbit/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/DaisySimSpace/orbit.git"

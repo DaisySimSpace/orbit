@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-31)
 
 Orbit provides satellite tracking, ephemeris generation, pass prediction and line-of-sight analysis for JavaScript and TypeScript. See the [quick start](README.md#quick-start) and [input and result conventions](USAGE.md).
 
@@ -20,4 +20,4 @@ Orbit provides satellite tracking, ephemeris generation, pass prediction and lin
 
 - Added 106 Vallado reference states across six orbits, separate event references, boundary regressions, packed ESM and CommonJS consumers, strict TypeScript checks and six repeatability benchmarks.
 - Preserved the original Spire license and third-party notices. [Provenance](PROVENANCE.md) records the historical discrepancy with the old npm metadata.
-- Stable GitHub Release publication is the sole configured npm trigger. Review the [release checklist](RELEASE_CHECKLIST.md) before enabling it.
+- Stable GitHub Release publication is the sole configured npm trigger. See the [release checklist](RELEASE_CHECKLIST.md).
