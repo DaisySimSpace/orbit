@@ -5,7 +5,7 @@
     "type": "git",
     "url": "git+https://github.com/DaisySimSpace/orbit.git"
   },
-  "version": "3.0.2",
+  "version": "1.0.0",
   "description": "Satellite propagation and visibility utilities built on satellite.js.",
   "license": "BSD-3-Clause",
   "main": "jspredict-dc.js",

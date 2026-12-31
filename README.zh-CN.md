@@ -4,13 +4,9 @@
 
 `@daisyspace/orbit` 延续 jspredict-dc v3，基于 [`satellite.js`](https://github.com/shashwatak/satellite-js) 提供卫星轨道传播与可见性计算。
 
-本地迁移版本保留 v3 API 和原构建文件名，已禁用发布。参见[来源记录](PROVENANCE.md)、[测试说明](TESTING.md)和[精度范围](ACCURACY.md)。
+新包从 **1.0.0** 开始独立编号，保留 jspredict-dc v3 的 32 个导出和原构建文件名。当前为待审查版本，npm 发布仍处于禁用状态。参见[来源记录](PROVENANCE.md)、[测试说明](TESTING.md)和[精度范围](ACCURACY.md)。
 
-v3 版本的核心目标有三个：
-
-- 统一轨道输入层，让 TLE、OMM XML、OMM KVN、CSV、JSON GP 使用同一套入口
-- 直接依赖 `satellite.js` 作为核心轨道数学基础，不再维护独立传播内核
-- 只保留主 API 名称，减少历史别名带来的歧义
+从 `jspredict-dc@3.0.2` 迁移时，改用 `import orbit from '@daisyspace/orbit'` 或 `const orbit = require('@daisyspace/orbit')`。请检查无效 TLE 和搜索失败时的异常处理。有效查询没有过境时返回空数组，过境搜索中传播失败会抛出异常。
 
 ## 这个包能做什么
 
@@ -58,7 +54,7 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 - 采样预览面板
 - 纯文本数据页，用于检查原始输出
 
-## v3 相对 2.0 的变化
+## 继承的 API 历史（jspredict-dc v3 与 2.0）
 
 ### 改动重点
 
@@ -67,7 +63,7 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 - v3 接受统一后的轨道源输入，而不是只接受一种固定格式
 - v3 使用原生 `Date`，不再依赖 moment 风格时间层
 
-旧的 2.0 风格名称不再保留，文档只描述当前主 API。
+旧的 2.0 风格名称仍可作为兼容别名使用。新代码建议采用下表中的主 API。
 
 ## 支持的轨道输入
 
@@ -164,17 +160,29 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 | `fromJsonGp(record)` | 从 JSON GP 对象构建标准轨道源。 |
 | `fromOmmXml(xml)` | 从 OMM XML 构建标准轨道源。 |
 | `observeAt(source, observerLocation?, time?)` | 计算单个时刻的卫星观测结果。 |
+| `getPositionByTime(...)` | 兼容别名，调用 `observeAt`。 |
 | `ephemeris(source, observerLocation, start, end, interval?)` | 按时间步长采样星历。 |
+| `getEphemeris(...)` | 兼容别名，调用 `ephemeris`。 |
 | `findTransits(...)` | 搜索可见过境窗口。 |
+| `transits(...)` | 兼容别名，调用 `findTransits`。 |
 | `findTransitsDebug(...)` | 搜索过境并返回诊断信息，便于排查无过境原因。 |
 | `transitSegment(...)` | 搜索单个过境窗口。 |
+| `getTransitSegment(...)` | 兼容别名，调用 `transitSegment`。 |
 | `visibilityWindows(...)` | 返回地面观测窗口，格式为 `[startMs, endMs]`。 |
+| `getVisibilityWindows(...)` | 兼容别名，调用 `visibilityWindows`。 |
 | `groundVisibilityWindows(...)` | 语义更明确的地面可见窗口接口（与 `visibilityWindows` 等价）。 |
+| `getGroundVisibilityWindows(...)` | 兼容别名，调用 `groundVisibilityWindows`。 |
 | `satelliteVisibilityWindows(...)` | 返回两颗卫星之间的互见窗口。 |
+| `getSatelliteVisibilityWindows(...)` | 兼容别名，调用 `satelliteVisibilityWindows`。 |
 | `orbitalPeriodFromOrbitSource(source)` | 从轨道源估算轨道周期。 |
+| `orbitalPeriodFromTle(...)` | 兼容别名，调用 `orbitalPeriodFromOrbitSource`。 |
+| `getOrbitalPeriodByTle(...)` | 兼容别名，调用 `orbitalPeriodFromOrbitSource`。 |
 | `orbitalPeriodFromCartesian3([x, y, z])` | 从笛卡尔半径估算轨道周期。 |
+| `getOrbitalPeriodByCartesian3(...)` | 兼容别名，调用 `orbitalPeriodFromCartesian3`。 |
 | `setIterationLimit(max)` | 设置搜索算法允许的最大迭代次数。 |
+| `setMax(max)` | 兼容别名，调用 `setIterationLimit`。 |
 | `printIntervalInfo(open)` | 开关调试日志输出。 |
+| `setDebugIntervalLogging(open)` | 兼容别名，调用 `printIntervalInfo`。 |
 
 ## 示例
 

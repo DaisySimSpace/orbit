@@ -4,13 +4,9 @@
 
 `@daisyspace/orbit` continues the jspredict-dc v3 satellite propagation and visibility SDK built on [`satellite.js`](https://github.com/shashwatak/satellite-js).
 
-This local migration retains the v3 API and historical bundle names. Publishing is disabled. See [provenance](PROVENANCE.md), [validation](TESTING.md) and [accuracy](ACCURACY.md).
+The scoped package starts its own version series at **1.0.0**. This candidate keeps the 32 exports and bundle filenames of the jspredict-dc v3 line. npm publication is disabled while the candidate is under review. See [provenance](PROVENANCE.md), [validation](TESTING.md) and [accuracy](ACCURACY.md).
 
-The v3 redesign focuses on three things:
-
-- keep the 2.0 public API available through compatibility aliases
-- normalize orbit inputs so TLE, OMM XML, OMM KVN, CSV, and JSON GP all share one entry path
-- lean on `satellite.js` for the core orbital math instead of maintaining a separate propagation engine
+When migrating from `jspredict-dc@3.0.2`, change the import to `import orbit from '@daisyspace/orbit'` or `const orbit = require('@daisyspace/orbit')`. Review error handling for malformed TLEs and failed searches. A valid search with no passes returns an empty array. A failed propagation during a pass search throws.
 
 ## What this package does
 
@@ -59,7 +55,7 @@ The demo is a Cesium-based verification page. It includes:
 - sample preview panel
 - plain-text data view for raw output inspection
 
-## v3 vs 2.0
+## Inherited API history (jspredict-dc v3 vs 2.0)
 
 ### What changed
 
@@ -82,7 +78,7 @@ The demo is a Cesium-based verification page. It includes:
 | `getOrbitalPeriodByTle` | `orbitalPeriodFromOrbitSource` | kept as alias |
 | `getOrbitalPeriodByCartesian3` | `orbitalPeriodFromCartesian3` | kept as alias |
 | `setDebugIntervalLogging` | `printIntervalInfo` | kept as alias |
-| `setIterationLimit` | `setMax` | kept as alias |
+| `setMax` | `setIterationLimit` | kept as alias |
 
 ## Supported orbit inputs
 
