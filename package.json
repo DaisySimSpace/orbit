@@ -29,6 +29,7 @@
   ],
   "scripts": {
     "build": "rollup -c",
+    "typecheck": "tsc -p tsconfig.json",
     "test": "jest --runInBand",
     "test:l1": "jest --runInBand -t L1",
     "test:l2": "jest --runInBand l2-ground ground-geometry",

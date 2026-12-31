@@ -1,17 +1,14 @@
 {
   "compilerOptions": {
-    "declaration": true,
-    "emitDeclarationOnly": true,
-    "outDir": "dist/types",
-    "allowJs": true,
-    "checkJs": false,
-    "module": "ESNext",
-    "target": "ES2018",
-    "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "skipLibCheck": true
+    "strict": true,
+    "noEmit": true,
+    "module": "NodeNext",
+    "target": "ES2022",
+    "types": [],
+    "forceConsistentCasingInFileNames": true
   },
   "include": [
-    "jspredict-dc.ts"
+    "types/**/*.d.ts",
+    "scripts/consumer.mts"
   ]
-} 
+}
