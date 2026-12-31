@@ -3,6 +3,11 @@ const { execFileSync } = require('node:child_process');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { cpus, release } = require('node:os');
 const { performance } = require('node:perf_hooks');
+// npm can put a different Node executable on PATH inside a lifecycle script.
+if (process.env.ORBIT_EXPECT_NODE_MAJOR !== undefined) {
+  assert.equal(process.versions.node.split('.')[0], process.env.ORBIT_EXPECT_NODE_MAJOR,
+    'npm script Node runtime differs from the requested matrix version');
+}
 const api = require('../jspredict-dc');
 const { iss, geo, station, start } = require('../test/orbits');
 const { cases } = require('../test/reference/vallado.json');

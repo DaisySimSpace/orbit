@@ -36,6 +36,8 @@ jobs:
       - name: L4 package integrity, ESM, CommonJS and TypeScript
         run: npm run test:l4
       - name: L5 repeatability, CPU and memory
+        env:
+          ORBIT_EXPECT_NODE_MAJOR: ${{ matrix.node }}
         run: npm run benchmark
       - name: Save validation reports
         if: always()
