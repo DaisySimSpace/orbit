@@ -46,6 +46,28 @@ test.each([
   expect(api.findTransitsDebug(...args).transits).toEqual(passes);
 });
 
+test.each([[-15000, 15000], [-42000, 48000], [-26000, 34000], [-34000, 26000]])(
+  'R-09: a grazing GEO dip splits a visible interval from %i to %i ms', (left, right) => {
+    const center = Date.parse('2026-04-21T22:45:17.207Z');
+    const site = [60, 75.83166737, 0];
+    const args = [geo, site, center + left, center + right];
+    const windows = api.groundVisibilityWindows(...args);
+    expect(windows).toHaveLength(2);
+    expect(windows[0][0]).toBe(center + left);
+    expect(windows[1][1]).toBe(center + right);
+    for (const dt of [-10000, -5000, 0, 5000, 10000]) {
+      const time = center + dt;
+      expect(windows.some(([s, e]) => s <= time && time < e))
+        .toBe(lookAngles(geo, site, time).elevation >= 0);
+    }
+    expect(api.findTransits(...args, 0).map(p => [p.start, p.end])).toEqual(windows);
+    expect(api.transitSegment(...args)).toMatchObject({ start: windows[0][0], end: windows[0][1] });
+    expect(api.findTransitsDebug(...args, 0, 1).transits).toEqual([api.transitSegment(...args)]);
+    expect(api.visibilityWindows(geo, [60, 75.832, 0], args[2], args[3]))
+      .toEqual([[args[2], args[3]]]);
+  },
+);
+
 test('R-06: debug maximum includes a peak between diagnostic samples', () => {
   const args = [iss, station, overhead - 15000, overhead + 15000];
   const { transits, diagnostics } = api.findTransitsDebug(...args, 74);

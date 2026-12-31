@@ -1612,23 +1612,23 @@ function refineElevationCrossing(source, observerLocation, leftObs, rightObs, th
   return chooseCloserToThreshold(leftObs, rightObs, threshold);
 }
 
-// A local maximum can lie between two samples below the mask. Only refine
-// candidate peaks, each bracket spanning at most two coarse steps.
-function refinePeak(source, observer, left, right) {
+// Search either a peak below the mask or a dip above it, within two scan steps.
+function refineExtremum(source, observer, left, right, direction = 1) {
   let low = left.timestamp;
   let high = right.timestamp;
-  let best = left.elevation > right.elevation ? left : right;
+  const better = (a, b) => direction * (a.elevation - b.elevation) > 0;
+  let best = better(left, right) ? left : right;
   function sample(time) {
     const obs = getObservedElevation(source, observer, time);
-    if (!obs) throw new Error('Satellite propagation failed during peak search');
-    if (obs.elevation > best.elevation) best = obs;
+    if (!obs) throw new Error('Satellite propagation failed during extremum search');
+    if (better(obs, best)) best = obs;
     return obs;
   }
   while (high - low > 6) {
     const third = Math.floor((high - low) / 3);
     const a = sample(low + third);
     const b = sample(high - third);
-    if (a.elevation < b.elevation) low = a.timestamp;
+    if (better(b, a)) low = a.timestamp;
     else high = b.timestamp;
   }
   for (let time = low; time <= high; time += 1) sample(time);
@@ -1758,7 +1758,7 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
     if (windowsOnly) {
       transits.push([transitStart, end]);
     } else {
-      if (short && !peak) peak = refinePeak(satrec, observerLocation, startObs, endObs);
+      if (short && !peak) peak = refineExtremum(satrec, observerLocation, startObs, endObs);
       const metrics = computeTransitMetrics(satrec, observerLocation, transitStart, end, peak);
       searchMax = Math.max(searchMax, metrics.maxElevation);
       transits.push({ start: transitStart, end, ...metrics, duration: end - transitStart });
@@ -1782,16 +1782,19 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
     } else if (wasVisible && !visible) {
       finishTransit(entry, [prevObs, currentObs]);
       entry = null;
-    } else if (!visible) {
-      const rising = !beforePrev || beforePrev.elevation < prevObs.elevation;
-      const falling = prevObs.elevation >= currentObs.elevation;
-      // Include one-sided peaks at either edge of the requested interval.
-      if ((rising && falling) || (!falling && currentTime === endMs)) {
-        const left = falling && beforePrev ? beforePrev : prevObs;
-        const peak = refinePeak(satrec, observerLocation, left, currentObs);
-        searchMax = Math.max(searchMax, peak.elevation);
-        if (peak.elevation >= minElevation) {
-          finishTransit([left, peak], [peak, currentObs], peak);
+    } else {
+      const direction = visible ? -1 : 1;
+      const approaching = !beforePrev || direction * (prevObs.elevation - beforePrev.elevation) > 0;
+      const receding = direction * (currentObs.elevation - prevObs.elevation) <= 0;
+      if ((approaching && receding) || (!receding && currentTime === endMs)) {
+        const left = receding && beforePrev ? beforePrev : prevObs;
+        const extreme = refineExtremum(satrec, observerLocation, left, currentObs, direction);
+        searchMax = Math.max(searchMax, extreme.elevation);
+        if (visible && extreme.elevation < minElevation) {
+          finishTransit(entry, [left, extreme]);
+          entry = [extreme, currentObs];
+        } else if (!visible && extreme.elevation >= minElevation) {
+          finishTransit([left, extreme], [extreme, currentObs], extreme);
         }
       }
     }
@@ -1803,7 +1806,7 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
   }
 
   // Only the actual query boundary may clip a still-open pass.
-  if (prevTime === endMs && prevObs.elevation >= minElevation) {
+  if (prevTime === endMs && prevObs.elevation >= minElevation && transits.length < maxTransits) {
     finishTransit(entry, null);
   }
   if (windowsOnly && prevTime < endMs) {
