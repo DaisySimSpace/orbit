@@ -17,7 +17,9 @@ Checked on 2026-12-31. This record tracks what was distributed. It does not gran
 sha512-vn2KU5rzt438lZCzzgTGEoelZIsYWqmlIUJ9uyr0zOAvzXwy1kpf5wS0KFYxt5nOYVb91hPbYhD6Ux/cToxETg==
 ```
 
-The local migration preserves the source history and existing declared BSD-3-Clause terms. Before public redistribution, record a maintainer review of the conflicting metadata, upstream provenance and terms for contributed changes. Seek clarification from the relevant rights holders where needed. Do not infer dual licensing from conflicting fields or reuse the old publication as a new release.
+The maintainer approved transferring the full history with the existing BSD-3-Clause LICENSE, attribution and this discrepancy record. The initial [DaisySimSpace/orbit main commit](https://github.com/DaisySimSpace/orbit/commit/41d3ea402e86f5540654af228ac8f4c9783d140a) preserves all 66 commits through `bf8df6b`, followed by six migration commits. Historical tags stayed with the original project.
+
+The scoped package uses independent versioning starting at 1.0.0. The GitHub transfer did not approve npm publication or resolve the historical metadata conflict. Review upstream provenance and terms for contributed changes before distributing the npm package. Seek clarification from the relevant rights holders where needed. Do not infer dual licensing from conflicting fields.
 
 ## Other material
 

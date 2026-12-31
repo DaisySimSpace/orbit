@@ -1,24 +1,25 @@
 # Release checklist
 
-## Local migration status
+## First release candidate
 
-The package remains private. Version 3.0.2 identifies the inherited source baseline. No release of the scoped package is implied. Automated checks validate the candidate files and runtime behavior. They do not establish licensing authority or permission to publish.
+The public GitHub baseline at `41d3ea4` inherited version 3.0.2. The scoped package starts its own series at 1.0.0. The candidate retains `private: true` pending a separate release decision. See the [migration guide](MIGRATION.md) and [draft release notes](CHANGELOG.md).
 
 - [x] The maintainer confirmed creation of the npm organization `daisyspace` and configuration of the GitHub Actions repository secret `NPM_TOKEN` in `DaisySimSpace/orbit`. Verification jobs do not use this secret.
 - [ ] Before an authorized release, confirm the publisher's scope access, token validity, expiration and write permissions for the intended package. The configuration record alone cannot verify these. Keep credentials out of build logs, test reports and pull request workflows.
 
-## Before sharing the Git history
+## GitHub migration
 
-- [ ] Review [source provenance](PROVENANCE.md), the original Spire notice, legacy MIT metadata, contributed changes, archived assets and numerical fixture terms. Record the decision and supporting evidence. Retain the full LICENSE and third-party notices.
-- [ ] Verify the intended destination is DaisySimSpace/orbit. Recheck the remote head before transfer. Keep all existing commits, inspect any new remote history and avoid force pushes. Leave historical tags with the original project.
-- [ ] Obtain explicit approval for external transfer. Review CI results on the exact candidate once available.
+- [x] Record the maintainer's GitHub transfer decision and the historical license discrepancy in [source provenance](PROVENANCE.md). Preserve the full LICENSE and third-party notices.
+- [x] Confirm the empty destination, create only `main` at `41d3ea4` and verify its 72 commits and file tree in a fresh clone. No old tags were transferred.
+- [x] Check [the migration run](https://github.com/DaisySimSpace/orbit/actions/runs/52914779616) on Node 22, 24 and 26. Rerun on the actual release commit before publication.
 
 ## Before an npm release
 
 - [ ] Confirm the chosen version of `@daisyspace/orbit` is unused, agree on compatibility and access settings, and document changes since the old package.
 - [ ] Review import paths and the inherited v3 API. Explain propagation failures, invalid numeric input, sampling resolution, explicit iteration limits and the automatic reset in the release notes.
 - [ ] Confirm the release owner has resolved the licensing questions. Check the registry metadata, bundled dependencies, source maps, copyright, runtime dependency versions and notices.
-- [ ] Only after release approval, review any change to `private` and update package and lockfile versions together. Keep the local migration private in the meantime.
+- [x] Set the package and both lockfile version fields to the agreed 1.0.0 and keep publication disabled.
+- [ ] After release approval, review removal of `private`, update the candidate wording in both READMEs and TESTING.md, and finalize the changelog.
 - [ ] From a clean checkout run `npm ci --replace-registry-host=always` and `npm run verify`. Require passing Node 22, 24 and 26 checks. Review the [numerical bounds](ACCURACY.md), JSON reports and [benchmark](BENCHMARK.md). Inspect any changed test data or tolerances.
 - [ ] Verify the 26-file archive against the reviewed manifest, check TypeScript and both runtime entry points, and record the exact commit, archive integrity and release notes. Do not include demo assets, test data or local reports.
 - [ ] Treat Git pushes, new tags and npm publication as separate authorized operations. This repository's verification workflow performs none of them.
