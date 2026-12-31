@@ -1586,6 +1586,14 @@ function findTransits(source, observerLocation, start, end, minElevation, maxTra
 }
 
 function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, maxTransits) {
+  if (maxTransits === 0) {
+    return {
+      transits: [],
+      iterations: 0,
+      terminationReason: 'maxTransitsReached',
+      lastScanTime: startMs,
+    };
+  }
   const transits = [];
   const stepMs = 30 * 1000;
   let prevTime = startMs;
