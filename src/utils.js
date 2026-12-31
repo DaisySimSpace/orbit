@@ -458,8 +458,57 @@ function parseKvnRecord(text) {
   return normalizeOmmRecord(record);
 }
 
-// 把用户传入的任意轨道源写法统一成内部标准结构，后续只处理少数几种分支。
+// satellite.js reads fixed columns with parseFloat, which accepts partial numbers.
+function validateTle({ line1, line2 }) {
+  for (const [index, line] of [line1, line2].entries()) {
+    if (line.length !== 69 || !line.startsWith(String(index + 1) + ' ')) {
+      throw new Error('Invalid TLE line ' + (index + 1) + ': expected 69 columns in line order');
+    }
+    let sum = 0;
+    for (let i = 0; i < 68; i += 1) {
+      const c = line[i];
+      if (c === '-') sum += 1;
+      if (c >= '0' && c <= '9') sum += Number(c);
+    }
+    if (line[68] !== String(sum % 10)) {
+      throw new Error('Invalid TLE checksum on line ' + (index + 1));
+    }
+  }
+
+  const catalog = line1.slice(2, 7);
+  if (!/^(?: *\d+|[A-HJ-NP-Z]\d{4})$/.test(catalog) || catalog !== line2.slice(2, 7)) {
+    throw new Error('Invalid TLE catalog number or mismatched lines');
+  }
+  const year = Number(line1.slice(18, 20));
+  const day = Number(line1.slice(20, 32));
+  if (!/^\d{5}\.\d{8}$/.test(line1.slice(18, 32)) ||
+      day < 1 || day >= (year % 4 === 0 ? 367 : 366)) {
+    throw new Error('Invalid TLE epoch');
+  }
+  const exponential = /^[ +\-]\d{5}[+\-]\d$/;
+  if (!/^[ +\-]\.\d{8}$/.test(line1.slice(33, 43)) ||
+      !exponential.test(line1.slice(44, 52)) || !exponential.test(line1.slice(53, 61))) {
+    throw new Error('Invalid TLE drag or mean motion derivatives');
+  }
+  const angles = [8, 17, 34, 43].map(offset => line2.slice(offset, offset + 8));
+  if (angles.some((field, i) => !/^ *\d+\.\d{4}$/.test(field) ||
+      (i === 0 ? Number(field) > 180 : Number(field) >= 360))) {
+    throw new Error('Invalid TLE orbital angle');
+  }
+  const motion = line2.slice(52, 63);
+  if (!/^\d{7}$/.test(line2.slice(26, 33)) ||
+      !/^ *\d+\.\d{8}$/.test(motion) || Number(motion) <= 0) {
+    throw new Error('Invalid TLE eccentricity or mean motion');
+  }
+}
+
 function parseOrbitSource(source) {
+  const normalized = readOrbitSource(source);
+  if (normalized.kind === 'tle') validateTle(normalized.tle);
+  return normalized;
+}
+
+function readOrbitSource(source) {
   if (source && typeof source === 'object' && source.kind === 'satrec' && source.satrec) {
     return {
       kind: 'satrec',
@@ -549,7 +598,7 @@ function parseOrbitSource(source) {
       };
     }
 
-    if (lines.length >= 3) {
+    if (lines.length === 3) {
       return {
         kind: 'tle',
         source: text,
@@ -561,7 +610,7 @@ function parseOrbitSource(source) {
       };
     }
 
-    throw new Error('Invalid orbit source string');
+    throw new Error('Invalid TLE: expected one two-line or three-line record');
   }
 
   if (Array.isArray(source)) {
@@ -982,18 +1031,23 @@ function getGmst(date) {
   }
 }
 
+function finiteState(state) {
+  return state && [state.position, state.velocity].every(vector =>
+    vector && Number.isFinite(vector.x) && Number.isFinite(vector.y) && Number.isFinite(vector.z));
+}
+
 // 调用传播器获取某一时刻的卫星状态，并兼容不同 satellite.js 版本的参数签名。
 function getPropagation(date, satrec) {
   try {
     const propagated = satellite.propagate(satrec, date);
     if (propagated && propagated.position) {
-      return propagated;
+      return finiteState(propagated) ? propagated : null;
     }
   } catch (error) {
     // Fall through to the component-based call for older satellite.js builds.
   }
 
-  return satellite.propagate(
+  const fallback = satellite.propagate(
     satrec,
     date.getUTCFullYear(),
     date.getUTCMonth() + 1,
@@ -1002,6 +1056,7 @@ function getPropagation(date, satrec) {
     date.getUTCMinutes(),
     date.getUTCSeconds(),
   );
+  return finiteState(fallback) ? fallback : null;
 }
 
 // 计算太阳位置向量，用于判断卫星是否处于地影中。
