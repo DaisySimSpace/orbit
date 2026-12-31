@@ -31,7 +31,7 @@ Publishing a stable GitHub Release in `DaisySimSpace/orbit` starts [the publish 
 1. Use a reviewed commit on the default branch and a tag matching `vX.Y.Z` and the package version exactly. Confirm the repository controls who can publish Releases and modify tagged workflows.
 2. The workflow reruns [verification](.github/workflows/verify.yml) on all three Node versions. The Node 24 job retains the exact tarball installed by the consumer test and its npm integrity value for one day.
 3. After all checks pass, a separate job rechecks the Release, tag commit, default branch ancestry, tarball integrity and manifest. A private package, unexpected package name or publish configuration, duplicate version or rollback of `latest` blocks publication. Review failed runs before retrying. If the artifact expired, rerun verification as part of the full workflow.
-4. Only the final step receives `NPM_TOKEN`. It publishes the tested tarball to the public npm registry with public access, the `latest` tag and lifecycle scripts disabled. A published GitHub Release can exist even if npm publication failed.
+4. Only the final step receives `NPM_TOKEN`. It stages the tested tarball with public access, the `latest` tag and lifecycle scripts disabled. The maintainer must review the package identity and integrity and approve the stage with npm two-factor authentication. A successful stage remains unavailable to consumers until approval.
 
 ## After an authorized release
 

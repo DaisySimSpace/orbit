@@ -41,9 +41,11 @@ jobs:
         run: gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
       - name: Check release, tag, branch, archive and registry
         run: node source/scripts/check-release.cjs
-      - name: Publish only the verified tarball
+      - name: Install the staging CLI
+        run: npm install --prefix "$RUNNER_TEMP/staging" --ignore-scripts --no-audit --no-fund npm@12.2.3
+      - name: Stage the verified tarball for npm maintainer approval
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           test -n "$NODE_AUTH_TOKEN" || { echo "::error::Missing NPM_TOKEN"; exit 1; }
-          npm publish ./candidate/orbit.tgz --access public --tag latest --ignore-scripts --registry=https://registry.npmjs.org
+          node "$RUNNER_TEMP/staging/node_modules/npm/bin/npm-cli.js" stage publish ./candidate/orbit.tgz --access public --tag latest --ignore-scripts --registry=https://registry.npmjs.org
