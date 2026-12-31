@@ -1,30 +1,39 @@
 const assert = require('node:assert/strict');
-const { cpus } = require('node:os');
+const { execFileSync } = require('node:child_process');
+const { mkdirSync, writeFileSync } = require('node:fs');
+const { cpus, release } = require('node:os');
 const { performance } = require('node:perf_hooks');
 const api = require('../jspredict-dc');
 const { iss, geo, station, start } = require('../test/orbits');
 const { cases } = require('../test/reference/vallado.json');
 const day = 86400000;
 
-console.log(process.version, process.platform, process.arch, cpus()[0].model);
+const jobs = [];
 function measure(name, run) {
+  jobs.push({ name, run });
+}
+
+function sample({ name, run }) {
   const baseline = run();
-  const wall = [];
-  const cpu = process.cpuUsage();
+  global.gc();
   const before = process.memoryUsage();
+  const rounds = [];
   for (let i = 0; i < 5; i++) {
+    const cpu = process.cpuUsage();
     const t = performance.now();
-    const result = run();
-    wall.push(performance.now() - t);
+    let result = run();
+    const wallMs = performance.now() - t;
+    const { user, system } = process.cpuUsage(cpu);
+    const { rss, heapUsed } = process.memoryUsage();
     assert.deepEqual(result, baseline);
+    result = null;
+    global.gc();
+    rounds.push({ wallMs, cpuMs: (user + system) / 1000, rss, heapUsed,
+      retainedHeapDelta: process.memoryUsage().heapUsed - before.heapUsed });
   }
-  const { user, system } = process.cpuUsage(cpu);
-  const after = process.memoryUsage();
-  console.log(JSON.stringify({
-    name, medianMs: +wall.sort((a, b) => a - b)[2].toFixed(2),
-    cpuTotalMs: (user + system) / 1000, rssDeltaBytes: after.rss - before.rss,
-    heapDeltaBytes: after.heapUsed - before.heapUsed,
-  }));
+  const median = key => rounds.map(row => row[key]).sort((a, b) => a - b)[2];
+  return { name, medianMs: median('wallMs'), medianCpuMs: median('cpuMs'),
+    peakRssKiB: process.resourceUsage().maxRSS, before, rounds };
 }
 
 measure('1000 single ISS observations', () => {
@@ -66,3 +75,29 @@ measure('4 GEO stations over 3 days', () => [0, 90, -90, 180].map(lon => {
   assert.deepEqual(windows, lon > 0 ? [[start, end]] : []);
   return windows;
 }));
+
+measure('ISS to GEO visibility over 24 h at 1 s', () => {
+  const windows = api.satelliteVisibilityWindows(iss, geo, start, start + day, 1);
+  assert.equal(windows.length, 16);
+  assert.equal(windows.at(-1)[1], start + day);
+  return windows;
+});
+
+if (process.argv[2] === '--worker') {
+  console.log(JSON.stringify(sample(jobs[Number(process.argv[3])])));
+} else {
+  const report = {
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    utc: new Date().toISOString(), node: process.version, platform: process.platform,
+    os: release(), arch: process.arch, cpu: cpus()[0].model.trim(),
+    satellite: require('satellite.js/package.json').version, results: [],
+  };
+  for (const index of jobs.keys()) {
+    const row = JSON.parse(execFileSync(process.execPath,
+      ['--expose-gc', __filename, '--worker', String(index)], { encoding: 'utf8', timeout: 120000 }));
+    report.results.push(row);
+    console.log(row.name, row.medianMs.toFixed(2), 'ms, peak RSS', row.peakRssKiB, 'KiB');
+  }
+  mkdirSync('build', { recursive: true });
+  writeFileSync('build/benchmark.json', JSON.stringify(report, null, 2) + '\n');
+}
