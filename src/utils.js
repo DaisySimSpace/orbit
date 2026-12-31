@@ -1668,6 +1668,14 @@ function computeTransitMetrics(source, observerLocation, startMs, endMs, peak) {
   };
 }
 
+function elevationThreshold(value) {
+  const threshold = value ?? 4;
+  if (!Number.isFinite(threshold)) {
+    throw new RangeError('minElevation must be a finite number in degrees');
+  }
+  return threshold;
+}
+
 function transitLimit(value) {
   const limit = value ?? require('./runtime').maxIterations;
   if (!Number.isInteger(limit) || limit < 0) {
@@ -1680,7 +1688,7 @@ function transitLimit(value) {
 function findTransits(source, observerLocation, start, end, minElevation, maxTransits = DEFAULT_MAX_TRANSITS) {
   const [startMs, endMs] = timeRange(start, end);
   const satrec = toSatrec(source);
-  const threshold = minElevation == null ? 4 : minElevation;
+  const threshold = elevationThreshold(minElevation);
   const normalizedObserver = requireObserverLocation(observerLocation, 'findTransits');
 
   const result = searchTransits(
@@ -1875,7 +1883,7 @@ function findTransitsDebug(
 ) {
   const [startMs, endMs] = timeRange(start, end);
   const satrec = toSatrec(source);
-  const threshold = minElevation == null ? 4 : minElevation;
+  const threshold = elevationThreshold(minElevation);
   const normalizedObserver = requireObserverLocation(observerLocation, 'findTransitsDebug');
   const scanStepMs = toDurationMs(options.scanStepMs, 60 * 1000);
 

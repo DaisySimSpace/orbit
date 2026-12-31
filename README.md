@@ -130,6 +130,9 @@ Generates repeated observations across a time window.
 - `getTransitSegment(...)` legacy alias
 
 Finds visible passes for a ground observer.
+
+`minElevation` defaults to 4 degrees. Finite negative angles are supported. Non-finite values and numeric strings throw `RangeError`.
+
 `findTransitsDebug` reports the highest elevation observed during both the pass search and the diagnostic scan. `sampledPoints` counts only the diagnostic grid at `scanStepMs`. The search checks local peaks and dips between 30-second samples. It assumes one extremum per refinement bracket and cannot guarantee detection of every grazing pass or gap.
 
 ### Visibility windows
@@ -165,6 +168,8 @@ Estimates orbital period from the input orbit or from a Cartesian radius.
 Use `setIterationLimit('auto')` to restore automatic ground and satellite window budgets (up to 1,000,000 scan iterations) and the default 99,999 for other searches. The getter always returns a number. Writing back `99999` sets an explicit limit even when that number came from the getter. The alias `setMax` behaves identically.
 
 These functions control the iterative search behavior and the optional debug logging.
+Numeric iteration limits must be finite and at least 1. Fractions are rounded down. Invalid limits throw `RangeError` without changing the previous setting.
+
 `findTransits`, `transits` and `findTransitsDebug` default to `DEFAULT_MAX_TRANSITS = 100`. Set `maxTransits` to a non-negative integer. Zero returns no passes, including any pass already in progress. Fractional limits previously rounded up in practice and now throw `RangeError`. Only positive-duration passes count toward the limit.
 
 ## All exported APIs

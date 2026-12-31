@@ -12,8 +12,8 @@ function setMax(max) {
     return runtime.maxIterations;
   }
 
-  if (!Number.isFinite(max) || max <= 0) {
-    throw new Error('max must be a positive number');
+  if (!Number.isFinite(max) || max < 1) {
+    throw new RangeError('max must be a finite number of at least 1 or "auto"');
   }
 
   runtime.maxIterations = Math.floor(max);
