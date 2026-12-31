@@ -5,8 +5,9 @@ const day = 86400000;
 const east = [0, 90, 0];
 
 // Exercise the real Node entry point with fresh defaults and a wall-clock timeout.
-function scan(method, args) {
+function scan(method, args, setup = '') {
   const script = `const api = require('./jspredict-dc');
+    ${setup}
     console.log(JSON.stringify(api.${method}(...${JSON.stringify(args)})));`;
   return JSON.parse(execFileSync(process.execPath, ['-e', script], {
     cwd: require('node:path').join(__dirname, '..'), timeout: 30000, encoding: 'utf8',
@@ -37,6 +38,19 @@ test('R-02: automatic sizing preserves every ISS/GEO one-second window over a fu
     [44603500, 47963500], [50485000, 53765000], [56295000, 59579000], [62097500, 65471500],
     [67962000, 71541000], [74005000, 77768000], [80232000, 83823000], [86315500, 86400000],
   ]);
+});
+
+test('R-10: explicit 99999 and auto remain distinct after a temporary override', () => {
+  const args = [geo, east, start, start + 35 * day];
+  api.setIterationLimit(2);
+  api.setIterationLimit(99999);
+  expect(() => api.visibilityWindows(...args)).toThrow(/iteration limit/i);
+  expect(api.setIterationLimit('auto')).toBe(99999);
+  expect(api.setMax()).toBe(99999);
+  expect(api.setMax('auto')).toBe(99999);
+  const reset = "api.setIterationLimit(99999); api.setIterationLimit('auto');";
+  expect(scan('visibilityWindows', args, reset)).toEqual([[start, args[3]]]);
+  expect(scan('satelliteVisibilityWindows', [iss, geo, start, start + day, 1], reset)).toHaveLength(16);
 });
 
 test('R-01: a search limit is never a loss of signal', () => {

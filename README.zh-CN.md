@@ -131,6 +131,8 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 ### 运行时配置
 
 - `setIterationLimit(max)`
+
+调用 `setIterationLimit('auto')` 可恢复地面和星间窗口的自动预算（最多 100 万次扫描），其他搜索恢复默认的 99,999 次。无参数读取始终返回数字。写回 `99999` 会启用显式限额，即使该数字来自默认配置。`setMax` 别名行为相同。
 - `printIntervalInfo(open)`
 
 用于控制搜索算法的最大迭代次数和调试日志输出。

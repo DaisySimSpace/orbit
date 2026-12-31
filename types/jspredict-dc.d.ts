@@ -219,9 +219,9 @@ declare module 'jspredict-dc' {
     /** 兼容旧名的调试开关。 */
     setDebugIntervalLogging(open: boolean): boolean;
     /** 设置最大迭代次数。 */
-    setMax(max?: number): number;
+    setMax(max?: number | 'auto'): number;
     /** 兼容旧名的最大迭代次数设置。 */
-    setIterationLimit(max?: number): number;
+    setIterationLimit(max?: number | 'auto'): number;
 
     /** 将任意轨道源归一化成内部标准结构。 */
     normalizeOrbitSource(source: OrbitSourceInput): OrbitSource;

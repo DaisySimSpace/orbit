@@ -6,6 +6,11 @@ function setMax(max) {
   if (max == null) {
     return runtime.maxIterations;
   }
+  if (max === 'auto') {
+    runtime.maxIterations = runtime.DEFAULT_MAX_ITERATIONS;
+    runtime.windowIterationLimit = null;
+    return runtime.maxIterations;
+  }
 
   if (!Number.isFinite(max) || max <= 0) {
     throw new Error('max must be a positive number');

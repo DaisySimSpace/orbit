@@ -157,6 +157,8 @@ Estimates orbital period from the input orbit or from a Cartesian radius.
 
 - `setIterationLimit(max)`
 - `setMax(max)` legacy alias
+
+Use `setIterationLimit('auto')` to restore automatic ground and satellite window budgets (up to 1,000,000 scan iterations) and the default 99,999 for other searches. The getter always returns a number. Writing back `99999` sets an explicit limit even when that number came from the getter. The alias `setMax` behaves identically.
 - `printIntervalInfo(open)`
 - `setDebugIntervalLogging(open)` legacy alias
 
