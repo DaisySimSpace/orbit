@@ -476,6 +476,27 @@ function validateTle({ line1, line2 }) {
     }
   }
 
+  if ([8, 17, 32, 43, 52, 61, 63].some(i => line1[i] !== ' ') ||
+      [7, 16, 25, 33, 42, 51].some(i => line2[i] !== ' ')) {
+    throw new Error('Invalid TLE column separator');
+  }
+  if (!/^[UCS]$/.test(line1[7])) {
+    throw new Error('Invalid TLE classification');
+  }
+  const designator = line1.slice(9, 17);
+  if (designator !== '        ' && (!/^\d{2}$/.test(designator.slice(0, 2)) ||
+      !/^ *\d+$/.test(designator.slice(2, 5)) || !/^ *[A-Z]+ *$/.test(designator.slice(5)))) {
+    throw new Error('Invalid TLE international designator');
+  }
+  if (!/^\d$/.test(line1[62])) {
+    throw new Error('Invalid TLE ephemeris type');
+  }
+  if (!/^ *\d+$/.test(line1.slice(64, 68))) {
+    throw new Error('Invalid TLE element set number');
+  }
+  if (!/^ *\d+$/.test(line2.slice(63, 68))) {
+    throw new Error('Invalid TLE revolution number');
+  }
   const catalog = line1.slice(2, 7);
   if (!/^(?: *\d+|[A-HJ-NP-Z]\d{4})$/.test(catalog) || catalog !== line2.slice(2, 7)) {
     throw new Error('Invalid TLE catalog number or mismatched lines');

@@ -51,6 +51,29 @@ test.each([[44], [53], [44, 53]].map(fields => [fields]))(
   },
 );
 
+test.each([
+  ...[8, 17, 32, 43, 52, 61, 63].map(i => [1, i, 'X', /separator/i]),
+  ...[7, 16, 25, 33, 42, 51].map(i => [2, i, 'X', /separator/i]),
+  [1, 7, '?', /classification/i],
+  [1, 9, '98067   ', /designator/i],
+  [1, 9, '98A01A  ', /designator/i],
+  [1, 62, 'X', /ephemeris/i],
+  [1, 64, '  2a', /element set/i],
+  [2, 63, 'abcde', /revolution/i],
+])('R-04: reject a checksummed violation on line %i at offset %i (%s)', (number, i, value, message) => {
+  const lines = [line1, line2];
+  const line = lines[number - 1];
+  lines[number - 1] = checked(line.slice(0, i) + value + line.slice(i + value.length));
+  expect(() => api.fromTle(...lines)).toThrow(message);
+  expect(() => api.observeAt(lines.join('\n'), station, start)).toThrow(message);
+});
+
+test.each(['        ', '98067  A', '98 67A  '])('R-04: accept designator "%s"', designator => {
+  const first = checked(line1.slice(0, 9) + designator + line1.slice(17));
+  const second = checked(line2.slice(0, 63) + '   12');
+  expect(api.parseTle({ line1: first, line2: second }).revolutionNumberAtEpoch).toBe(12);
+});
+
 test('BUG-05: object, normalized and split TLE input enforce the same checks', () => {
   const bad = { line1, line2: line2.slice(0, -1) + '0' };
   expect(() => api.fromTle(bad.line1, bad.line2)).toThrow(/checksum/i);
