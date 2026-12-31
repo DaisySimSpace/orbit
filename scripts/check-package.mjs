@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, join } from 'node:path'
-import esm from 'jspredict-dc'
+import esm from '@daisyspace/orbit'
 
 const require = createRequire(import.meta.url)
-const cjs = require('jspredict-dc')
-const manifest = require('jspredict-dc/package.json')
-const root = dirname(require.resolve('jspredict-dc/package.json'))
-assert.equal(basename(dirname(root)), 'node_modules', 'Expected a packed installation')
+const cjs = require('@daisyspace/orbit')
+const manifest = require('@daisyspace/orbit/package.json')
+const root = dirname(require.resolve('@daisyspace/orbit/package.json'))
+assert.equal(manifest.name, '@daisyspace/orbit')
+assert.equal(basename(dirname(dirname(root))), 'node_modules', 'Expected a packed installation')
 assert.equal(manifest.license, 'BSD-3-Clause')
 assert.ok(manifest.dependencies['satellite.js'])
 for (const path of [

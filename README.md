@@ -1,8 +1,10 @@
 [中文](README.zh-CN.md) | English
 
-# jspredict-dc v3
+# @daisyspace/orbit
 
-`jspredict-dc` is a satellite propagation and visibility utility library rebuilt on top of [`satellite.js`](https://github.com/shashwatak/satellite-js).
+`@daisyspace/orbit` continues the jspredict-dc v3 satellite propagation and visibility SDK built on [`satellite.js`](https://github.com/shashwatak/satellite-js).
+
+This local migration retains the v3 API and historical bundle names. Publishing is disabled. See [provenance](PROVENANCE.md), [validation](TESTING.md) and [accuracy](ACCURACY.md).
 
 The v3 redesign focuses on three things:
 
@@ -23,11 +25,13 @@ The v3 redesign focuses on three things:
 ## Quick Start
 
 ```bash
-npm install jspredict-dc
+npm ci --replace-registry-host=always
+npm run build
 ```
 
 ```js
-const jspredict = require('jspredict-dc');
+// Run from the repository root after building.
+const jspredict = require('@daisyspace/orbit');
 
 const tle = `ISS (ZARYA)
 1 25544U 98067A   26111.20666667  .00010600  00000+0  19000-3 0  9999
@@ -42,9 +46,9 @@ const transits = jspredict.findTransits(tle, observer, time, new Date('2026-04-2
 const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04-23T08:27:14Z'), 0, 20, { scanStepMs: { minutes: 1 } });
 ```
 
-## Demo and homepage
+## Historical demo
 
-- GitHub Pages demo: `https://fanqie.github.io/jspredict-dc/`
+- The original jspredict-dc demo is archived here. This migration has no live demo.
 - Repository demo file: [`index.html`](./index.html)
 
 The demo is a Cesium-based verification page. It includes:
@@ -82,7 +86,7 @@ The demo is a Cesium-based verification page. It includes:
 
 ## Supported orbit inputs
 
-`jspredict-dc` accepts:
+`@daisyspace/orbit` accepts:
 
 - TLE strings, including `2LE` and `3LE`
 - OMM XML strings
@@ -214,7 +218,7 @@ Numeric iteration limits must be finite and at least 1. Fractions are rounded do
 ## Example
 
 ```js
-const jspredict = require('jspredict-dc');
+const jspredict = require('@daisyspace/orbit');
 
 const tle = `STARLINK-1008
 1 44714U 19074B   26109.91670139  .01912102  00000+0  47462-1 0  9994

@@ -1,8 +1,10 @@
 [English](README.md) | 中文
 
-# jspredict-dc v3
+# @daisyspace/orbit
 
-`jspredict-dc` 是一个基于 [`satellite.js`](https://github.com/shashwatak/satellite-js) 重构的卫星轨道传播与可见性工具库。
+`@daisyspace/orbit` 延续 jspredict-dc v3，基于 [`satellite.js`](https://github.com/shashwatak/satellite-js) 提供卫星轨道传播与可见性计算。
+
+本地迁移版本保留 v3 API 和原构建文件名，已禁用发布。参见[来源记录](PROVENANCE.md)、[测试说明](TESTING.md)和[精度范围](ACCURACY.md)。
 
 v3 版本的核心目标有三个：
 
@@ -22,11 +24,13 @@ v3 版本的核心目标有三个：
 ## 快速上手
 
 ```bash
-npm install jspredict-dc
+npm ci --replace-registry-host=always
+npm run build
 ```
 
 ```js
-const jspredict = require('jspredict-dc');
+// 构建后在仓库根目录运行。
+const jspredict = require('@daisyspace/orbit');
 
 const tle = `ISS (ZARYA)
 1 25544U 98067A   26111.20666667  .00010600  00000+0  19000-3 0  9999
@@ -41,9 +45,9 @@ const transits = jspredict.findTransits(tle, observer, time, new Date('2026-04-2
 const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04-23T08:27:14Z'), 0, 20, { scanStepMs: { minutes: 1 } });
 ```
 
-## Demo 和官网
+## 历史演示
 
-- GitHub Pages 演示地址：`https://fanqie.github.io/jspredict-dc/`
+- 这里保留了 jspredict-dc 的原始演示，新包尚无在线演示。
 - 仓库根目录演示页：[`index.html`](./index.html)
 
 演示页基于 Cesium，用来做浏览器里的快速可视化验证，包含：
@@ -67,7 +71,7 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 
 ## 支持的轨道输入
 
-`jspredict-dc` 支持以下输入：
+`@daisyspace/orbit` 支持以下输入：
 
 - TLE 字符串，包括 `2LE` 和 `3LE`
 - OMM XML 字符串
@@ -175,7 +179,7 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 ## 示例
 
 ```js
-const jspredict = require('jspredict-dc');
+const jspredict = require('@daisyspace/orbit');
 
 const tle = `STARLINK-1008
 1 44714U 19074B   26109.91670139  .01912102  00000+0  47462-1 0  9994

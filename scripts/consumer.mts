@@ -1,4 +1,4 @@
-import sdk, { type Transit, type ObserveResult, type ObserverLocation } from 'jspredict-dc'
+import sdk, { type Transit, type ObserveResult, type ObserverLocation } from '@daisyspace/orbit'
 
 declare const tle: string
 const station: ObserverLocation = [0, 90, 0]

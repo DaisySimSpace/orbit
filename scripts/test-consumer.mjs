@@ -11,10 +11,11 @@ const dep = 'node_modules/satellite.js/'
 policy.checkMetadata(pkg, JSON.parse(read('package-lock.json')), JSON.parse(read(dep + 'package.json')),
   read('LICENSE'), read('THIRD_PARTY_NOTICES.md'), read(dep + 'LICENSE.md'))
 const expected = ['package.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md', 'README.zh-CN.md',
+  'ACCURACY.md', 'TESTING.md', 'PROVENANCE.md',
   pkg.main, pkg.types, 'src/bundle.mjs', 'src/constants.js', 'src/core.js', 'src/index.js',
   'src/runtime.js', 'src/utils.js']
 for (const suffix of ['amd.js', 'cjs.js', 'esm.js', 'esm.mjs', 'umd.js']) {
-  const file = 'dist/' + pkg.name.split('/').pop() + '.' + suffix
+  const file = 'dist/jspredict-dc.' + suffix
   expected.push(file, file + '.map')
 }
 

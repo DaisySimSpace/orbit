@@ -1,4 +1,4 @@
-declare module 'jspredict-dc' {
+declare module '@daisyspace/orbit' {
   /** 观察者位置，按 [纬度, 经度, 海拔公里] 顺序传入。 */
   export type ObserverLocation = [number, number, number];
   /** 支持对象式写法的观察者位置。 */
