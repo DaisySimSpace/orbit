@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -42,6 +42,11 @@ try {
   run('check-package.mjs')
   run(resolve('node_modules/typescript/bin/tsc'), '--strict', '--noEmit', '--target', 'es2022',
     '--module', 'NodeNext', 'consumer.mts')
+  if (process.env.ORBIT_KEEP_ARCHIVE === 'true') {
+    mkdirSync('build/candidate', { recursive: true })
+    copyFileSync(join(dir, archive.filename), 'build/candidate/orbit.tgz')
+    writeFileSync('build/candidate/integrity.txt', archive.integrity + '\n')
+  }
 } finally {
   rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
 }

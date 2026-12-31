@@ -1,0 +1,49 @@
+name: Publish stable npm package
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'DaisySimSpace/orbit' && github.event.release.draft == false && github.event.release.prerelease == false
+    uses: ./.github/workflows/verify.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: orbit-npm-latest
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: orbit-candidate
+          path: candidate
+      - name: Recheck the live GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > release.json
+      - name: Check release, tag, branch, archive and registry
+        run: node source/scripts/check-release.cjs
+      - name: Publish only the verified tarball
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          test -n "$NODE_AUTH_TOKEN" || { echo "::error::Missing NPM_TOKEN"; exit 1; }
+          npm publish ./candidate/orbit.tgz --access public --tag latest --ignore-scripts --registry=https://registry.npmjs.org
