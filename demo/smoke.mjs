@@ -80,7 +80,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await visit('Passes')
   await shot('mobile')
-  await button('切换至中文').click()
+  await page.getByRole('link', { name: '切换至中文' }).click()
   await check('仰角')
   await shot('zh-mobile')
   for (const width of [320, 390, 768, 1024, 1366]) {
@@ -90,6 +90,31 @@ try {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, name + ' overflow')
     }
   }
+  const plain = await browser.newPage({ javaScriptEnabled: false })
+  const titles = new Set()
+  const base = 'https://daisysimspace.github.io/orbit/'
+  const sitemap = await (await plain.request.get(url + 'sitemap.xml')).text()
+  const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1])
+  assert.equal(new Set(urls).size, 10)
+  for (const canonical of urls) {
+    assert.ok(canonical.startsWith(base))
+    const response = await plain.goto(canonical.replace(base, url))
+    assert.ok(response.ok())
+    assert.equal(await plain.locator('link[rel=canonical]').getAttribute('href'), canonical)
+    assert.equal(await plain.locator('link[hreflang]').count(), 3)
+    assert.equal(await plain.locator('header a[href="https://plotbear.com/"]').count(), 1)
+    assert.equal(await plain.locator('nav a').count(), 5)
+    assert.equal(await plain.locator('h1').count(), 1)
+    assert.ok((await plain.locator('article code').textContent()).includes('@daisyspace/orbit'))
+    assert.equal(
+      JSON.parse(await plain.locator('script[type="application/ld+json"]').textContent()).url,
+      canonical,
+    )
+    titles.add(await plain.title())
+  }
+  assert.equal(titles.size, 10)
+  await page.goto(url + '#data')
+  await page.waitForURL(url + 'orbit-data/')
   assert.deepEqual(errors, [])
   console.log('Verified five scenes, code, CSV, passes, input formats and bilingual layouts at', url)
 } finally {

@@ -116,13 +116,13 @@ export function Code({
       {open && (
         <Modal title="@daisyspace/orbit" close={() => setOpen(false)}>
           <p>
-            {t('Candidate build', '候选构建')} v{version} ·{' '}
+            @daisyspace/orbit v{version} ·{' '}
             <a
               href={repo + t('#quick-start', '/blob/main/README.zh-CN.md#快速上手')}
               target="_blank"
               rel="noreferrer"
             >
-              {t('Build from source', '从源码构建')} ↗
+              {t('Quick start', '快速上手')} ↗
             </a>
           </p>
           <div className="choices">

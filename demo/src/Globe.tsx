@@ -37,7 +37,7 @@ async function texture() {
   ctx.drawImage(image, 0, 0, 2048, 2048)
   return ctx.getImageData(0, 0, 2048, 2048).data
 }
-const pixels = texture()
+let pixels: ReturnType<typeof texture> | undefined
 // Cache inverse Mercator coordinates and lighting across longitude changes.
 function raster(size: number) {
   const count = size * size
@@ -77,9 +77,11 @@ function raster(size: number) {
 const Earth = memo(function Earth({ center, dragging }: { center: number; dragging: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const size = dragging ? 320 : 900
-  const render = useMemo(() => raster(size), [size])
+  const render = useMemo(() => (import.meta.env.SSR ? null : raster(size)), [size])
   useEffect(() => {
+    if (!render) return
     let active = true
+    pixels ??= texture()
     pixels.then((tex) => {
       if (active) ref.current?.getContext('2d')?.putImageData(render(tex, center), 0, 0)
     })
