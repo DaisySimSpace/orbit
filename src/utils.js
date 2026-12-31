@@ -1563,8 +1563,7 @@ function computeTransitMetrics(source, observerLocation, startMs, endMs) {
 
 // 搜索指定时间段内的所有过境窗口。
 function findTransits(source, observerLocation, start, end, minElevation, maxTransits = DEFAULT_MAX_TRANSITS) {
-  const startDate = toDate(start);
-  const endDate = toDate(end);
+  const [startMs, endMs] = timeRange(start, end);
   const satrec = toSatrec(source);
   const threshold = minElevation == null ? 4 : minElevation;
   const effectiveMaxTransits = maxTransits == null ? require('./runtime').maxIterations : maxTransits;
@@ -1577,8 +1576,8 @@ function findTransits(source, observerLocation, start, end, minElevation, maxTra
   const result = searchTransits(
     satrec,
     normalizedObserver,
-    startDate.getTime(),
-    endDate.getTime(),
+    startMs,
+    endMs,
     threshold,
     effectiveMaxTransits,
   );
@@ -1731,8 +1730,7 @@ function findTransitsDebug(
   maxTransits = DEFAULT_MAX_TRANSITS,
   options = {},
 ) {
-  const startDate = toDate(start);
-  const endDate = toDate(end);
+  const [startMs, endMs] = timeRange(start, end);
   const satrec = toSatrec(source);
   const threshold = minElevation == null ? 4 : minElevation;
   const effectiveMaxTransits = maxTransits == null ? require('./runtime').maxIterations : maxTransits;
@@ -1746,8 +1744,8 @@ function findTransitsDebug(
   const searchResult = searchTransits(
     satrec,
     normalizedObserver,
-    startDate.getTime(),
-    endDate.getTime(),
+    startMs,
+    endMs,
     threshold,
     effectiveMaxTransits,
   );
@@ -1755,8 +1753,8 @@ function findTransitsDebug(
   const diagnostics = scanTransitDiagnostics(
     satrec,
     normalizedObserver,
-    startDate.getTime(),
-    endDate.getTime(),
+    startMs,
+    endMs,
     scanStepMs,
   );
 
@@ -1774,15 +1772,14 @@ function findTransitsDebug(
 
 // 搜索单个过境窗口，适合做“下一次过境”之类的交互。
 function transitSegment(source, observerLocation, start, end) {
-  const startDate = toDate(start);
-  const endDate = toDate(end);
+  const [startMs, endMs] = timeRange(start, end);
   const satrec = toSatrec(source);
   const normalizedObserver = requireObserverLocation(observerLocation, 'transitSegment');
   const result = searchTransits(
     satrec,
     normalizedObserver,
-    startDate.getTime(),
-    endDate.getTime(),
+    startMs,
+    endMs,
     0,
     1,
   );
@@ -1791,13 +1788,10 @@ function transitSegment(source, observerLocation, start, end) {
 
 // 计算观测者在整个时间段内的可见窗口，输出起止时间戳数组。
 function visibilityWindows(source, observerLocation, start, end) {
-  const startDate = toDate(start);
-  const endDate = toDate(end);
-  const satrec = toSatrec(source);
   const normalizedObserver = requireObserverLocation(observerLocation, 'visibilityWindows');
 
   // A reachable latitude alone does not establish line of sight, even for GEO.
-  const transits = findTransits(satrec, normalizedObserver, startDate, endDate, 0);
+  const transits = findTransits(source, normalizedObserver, start, end, 0);
   if (!transits || transits.length === 0) {
     return [];
   }
