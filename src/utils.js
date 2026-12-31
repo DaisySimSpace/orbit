@@ -1775,10 +1775,7 @@ function visibilityWindows(source, observerLocation, start, end) {
   const satrec = toSatrec(source);
   const normalizedObserver = requireObserverLocation(observerLocation, 'visibilityWindows');
 
-  if (isGeostationary(satrec) && aosHappens(satrec, normalizedObserver)) {
-    return [[startDate.getTime(), endDate.getTime()]];
-  }
-
+  // A reachable latitude alone does not establish line of sight, even for GEO.
   const transits = findTransits(satrec, normalizedObserver, startDate, endDate, 0);
   if (!transits || transits.length === 0) {
     return [];
