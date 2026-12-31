@@ -121,6 +121,8 @@ Returns a single observation result at one UTC instant. When an observer locatio
 
 Generates repeated observations across a time window.
 
+The ephemeris interval and diagnostic `scanStepMs` must convert to a finite duration of at least 1 ms or they throw `RangeError`. Use whole milliseconds for matching grids. Ephemeris converts each step to a Date and excludes the end time. Diagnostics accumulate fractional steps and include the end if the grid reaches it.
+
 ### Transit prediction
 
 - `findTransits(source, observerLocation, start, end, minElevation?, maxTransits?)`

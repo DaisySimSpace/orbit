@@ -104,6 +104,8 @@ const debug = jspredict.findTransitsDebug(tle, observer, time, new Date('2026-04
 
 在时间窗内按固定步长采样，返回一组观测结果。
 
+星历步长和诊断参数 `scanStepMs` 换算后必须是至少 1 毫秒的有限时长，否则抛出 `RangeError`。建议用整数毫秒对齐采样时刻。星历每步转为 Date，不含终点。诊断扫描累加小数步长，恰好到达终点时包含该点。
+
 ### 过境预测
 
 - `findTransits(source, observerLocation, start, end, minElevation?, maxTransits?)`

@@ -52,20 +52,7 @@ function toDurationMs(interval, fallbackMs = 60 * 1000) {
     return fallbackMs;
   }
 
-  if (typeof interval === 'number') {
-    if (!Number.isFinite(interval) || interval <= 0) {
-      throw new Error('Interval must be a positive number');
-    }
-    return interval;
-  }
-
-  if (typeof interval === 'string') {
-    const parsed = Number(interval);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      return parsed;
-    }
-  }
-
+  let stepMs = typeof interval === 'string' ? Number(interval) : interval;
   if (isPlainObject(interval)) {
     const unitMap = {
       milliseconds: 1,
@@ -87,20 +74,20 @@ function toDurationMs(interval, fallbackMs = 60 * 1000) {
       w: 7 * 24 * 60 * 60 * 1000,
     };
 
-    const total = Object.entries(interval).reduce((sum, [key, rawValue]) => {
+    stepMs = Object.entries(interval).reduce((sum, [key, rawValue]) => {
       const multiplier = unitMap[key];
       if (!multiplier || typeof rawValue !== 'number') {
         return sum;
       }
       return sum + rawValue * multiplier;
     }, 0);
-
-    if (total > 0) {
-      return total;
-    }
   }
 
-  throw new Error('Invalid interval value');
+  // Date truncates sub-millisecond advances and can repeat the same sample.
+  if (!Number.isFinite(stepMs) || stepMs < 1) {
+    throw new RangeError('Sampling interval must be finite and at least 1 ms');
+  }
+  return stepMs;
 }
 
 function observerWarning(message, key) {
