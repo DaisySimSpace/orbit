@@ -1444,13 +1444,21 @@ function satelliteVisibilityWindows(source1, source2, start, end, stepSeconds = 
     throw new RangeError('stepSeconds must be a positive finite number');
   }
   const [startMs, endMs] = timeRange(start, end);
+  // Hidden samples can shrink to half the adaptive one-second floor.
+  // Include both endpoints and account for Date's millisecond resolution.
+  const span = endMs - startMs;
+  const minStepMs = Math.max(1, Math.floor(Math.min(stepSeconds, 0.5) * 1000));
+  const maxStepMs = Math.max(1, Math.floor(stepSeconds * 1000));
+  const maxIterations = require('./runtime').windowBudget(Math.ceil(span / minStepMs) + 1);
+  if (Math.ceil(span / maxStepMs) + 1 > maxIterations) {
+    throw new RangeError('Satellite visibility iteration limit exceeded');
+  }
   const satrec1 = toSatrec(source1);
   const satrec2 = toSatrec(source2);
   const windows = [];
   let current = new Date(startMs);
   let isVisible = false;
   let windowStart = null;
-  const maxIterations = require('./runtime').maxIterations;
 
   let iterations = 0;
   while (current.getTime() <= endMs) {

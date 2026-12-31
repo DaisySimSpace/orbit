@@ -28,6 +28,17 @@ test('R-01: ground windows do not inherit the default pass count cap', () => {
   expect(windows.slice(-tail.length)).toEqual(tail);
 });
 
+test('R-02: automatic sizing preserves every ISS/GEO one-second window over a full day', () => {
+  const actual = scan('satelliteVisibilityWindows', [iss, geo, start, start + day, 1]);
+  // M1 offsets in milliseconds. Hidden intervals use half-second steps.
+  expect(actual.map(pair => pair.map(time => time - start))).toEqual([
+    [0, 374000], [2873000, 6217000], [8741500, 12015500], [14547000, 17834000],
+    [20353500, 23742500], [26233500, 29847500], [32314000, 36081000], [38549500, 42107500],
+    [44603500, 47963500], [50485000, 53765000], [56295000, 59579000], [62097500, 65471500],
+    [67962000, 71541000], [74005000, 77768000], [80232000, 83823000], [86315500, 86400000],
+  ]);
+});
+
 test('R-01: a search limit is never a loss of signal', () => {
   expect(() => api.visibilityWindows(geo, east, start, start + 1000001 * 30000))
     .toThrow(/iteration limit/i);

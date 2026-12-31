@@ -24,6 +24,22 @@ test.each([
   expect(() => api.satelliteVisibilityWindows(iss, geo, a, b)).toThrow(/time|end/i);
 });
 
+test('R-02: reject impossible budgets early and count actual adaptive samples', () => {
+  expect(() => api.satelliteVisibilityWindows(iss, geo, start, start + 1000000, 0.001))
+    .toThrow(/iteration limit/i);
+  const previous = api.setIterationLimit();
+  try {
+    api.setIterationLimit(3);
+    expect(api.satelliteVisibilityWindows(iss, geo, start, start + 2000, 1))
+      .toEqual([[start, start + 2000]]);
+    const hidden = start + 600000;
+    expect(() => api.satelliteVisibilityWindows(iss, geo, hidden, hidden + 2000, 1))
+      .toThrow(/iteration limit/i);
+  } finally {
+    api.setIterationLimit(previous);
+  }
+});
+
 test('BUG-02: millisecond steps preserve clipped visibility and iteration bounds count samples', () => {
   const previous = api.setIterationLimit();
   try {
