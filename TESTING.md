@@ -1,13 +1,15 @@
 # SDK validation
 
-Run from the repository root with Node 22 and npm. The committed reference data allow the tests to run without Python or a live orbit service.
+Run from the repository root with Node 22, 24 or 26 and npm. The committed reference data allow the tests to run without Python or a live orbit service.
 
 ```sh
 npm ci --replace-registry-host=always
-npm run test:m3
+npm run verify
 ```
 
-The full command rebuilds the bundles, runs all Jest suites, installs a local tarball in a temporary consumer, checks both module systems, compiles a strict TypeScript example and runs repeated workloads. npm needs registry access or a populated cache for installation. No publish step is involved.
+The full command type-checks declarations, rebuilds the bundles, compares tracked outputs against HEAD, runs all Jest suites, installs a local tarball in a temporary consumer, checks both module systems, compiles a strict TypeScript example and runs repeated workloads. npm needs registry access or a populated cache for installation. No publish step is involved.
+
+The workflow retains `build/jest.json` and `build/benchmark.json` for 14 days per Node version. Review the [release checklist](RELEASE_CHECKLIST.md) separately. The current migration package is private.
 
 | Focused command | Evidence |
 | --- | --- |
@@ -17,7 +19,7 @@ The full command rebuilds the bundles, runs all Jest suites, installs a local ta
 | `npm run test:l4` | Built package exports, declarations and consumer behavior. Build first. |
 | `npm run test:l5` | Long-window completeness and repeatable workloads |
 
-Focused commands select subsets. The full Jest run also checks legacy aliases, examples and source maps. Each stability workload has one warmup and five measured repetitions. Compare median wall times on the same machine. CPU totals include comparisons. RSS and heap changes are end minus start, can be negative after garbage collection and do not measure peaks or prove leak freedom.
+Focused commands select subsets. The full Jest run also checks legacy aliases, examples, source maps and package policy. Run `npm run benchmark` for the six isolated workloads. See [benchmark methodology](BENCHMARK.md) for timer boundaries and memory interpretation.
 
 ## Regenerating reference data
 
