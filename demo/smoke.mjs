@@ -5,6 +5,13 @@ import { preview } from 'vite'
 import orbit from '@daisyspace/orbit'
 import samples from './src/samples.json' with { type: 'json' }
 
+const sdk = '@daisyspace/orbit'
+const version = JSON.parse(readFileSync('package.json', 'utf8')).dependencies[sdk]
+const locked = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages['node_modules/' + sdk]
+assert.match(version, /^\d+\.\d+\.\d+$/)
+assert.equal(locked.resolved, `https://registry.npmjs.org/${sdk}/-/orbit-${version}.tgz`)
+assert.equal(JSON.parse(readFileSync('node_modules/' + sdk + '/package.json', 'utf8')).version, version)
+
 const server = process.env.ORBIT_URL ? null : await preview({ preview: { host: '127.0.0.1', port: 4187 } })
 const url = process.env.ORBIT_URL ?? server.resolvedUrls.local[0]
 const browser = await chromium.launch({ channel: 'chrome' })

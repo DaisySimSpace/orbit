@@ -9,7 +9,8 @@ export default defineConfig({
       name: 'bundled-sdk-notices',
       apply: 'build',
       writeBundle() {
-        appendFileSync('dist/licenses.txt', '\n' + readFileSync('../THIRD_PARTY_NOTICES.md', 'utf8'))
+        const notices = readFileSync('node_modules/@daisyspace/orbit/THIRD_PARTY_NOTICES.md', 'utf8')
+        appendFileSync('dist/licenses.txt', '\n' + notices)
       },
     },
   ],

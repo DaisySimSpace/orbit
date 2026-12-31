@@ -5,11 +5,8 @@
 Use Node.js 22.22 or newer and Chrome. From the repository root run
 
 ```sh
-npm ci --replace-registry-host=always
-npm run build
 cd demo
 npm ci
-npm run prepare:sdk
 npm run dev
 ```
 
@@ -23,6 +20,8 @@ Drag the globe horizontally or use the arrow keys to rotate it. Home resets the 
 
 ## Delivery
 
-Before the public npm release, `prepare:sdk` uses `npm pack` and installs the archive without saving a moving dependency. It compares the installed package with the checkout. Run it again after SDK changes or a clean install. When a public version is available, pin that version in this project and update the candidate labels.
+The demo installs the published SDK from npm. Keep the exact version in package.json and package-lock.json in sync when upgrading. The site includes the notices shipped with the installed package.
+
+The build generates English and Chinese HTML for every scene plus a sitemap. The smoke test checks the static HTML with JavaScript disabled, then verifies interactive controls and compatibility with the original hash links.
 
 The [Pages workflow](../.github/workflows/pages.yml) tests pull requests. It deploys only the site output from main after SDK verification and browser tests. The npm release workflow is separate.
