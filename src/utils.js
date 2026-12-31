@@ -1749,6 +1749,8 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
     const endObs = fall ? crossing(fall) : last;
     const transitStart = startObs.timestamp;
     const end = endObs.timestamp;
+    // A single instant at the mask has no duration and consumes no pass slot.
+    if (end <= transitStart) return;
     if (windowsOnly) {
       transits.push([transitStart, end]);
     } else {
