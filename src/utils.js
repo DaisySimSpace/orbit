@@ -1580,18 +1580,12 @@ function chooseCloserToThreshold(left, right, threshold) {
     : right;
 }
 
-function refineElevationCrossing(source, observerLocation, leftMs, rightMs, threshold) {
-  let leftObs = getObservedElevation(source, observerLocation, leftMs);
-  let rightObs = getObservedElevation(source, observerLocation, rightMs);
-  if (!leftObs || !rightObs) {
-    return chooseCloserToThreshold(leftObs, rightObs, threshold);
-  }
-
-  let leftTime = leftMs;
-  let rightTime = rightMs;
+function refineElevationCrossing(source, observerLocation, leftObs, rightObs, threshold, toleranceMs) {
+  let leftTime = leftObs.timestamp;
+  let rightTime = rightObs.timestamp;
   let iterations = 0;
 
-  while ((rightTime - leftTime) > 250 && iterations < 25) {
+  while ((rightTime - leftTime) > toleranceMs && iterations < 25) {
     const midTime = Math.floor((leftTime + rightTime) / 2);
     const midObs = getObservedElevation(source, observerLocation, midTime);
     if (!midObs) {
@@ -1618,15 +1612,38 @@ function refineElevationCrossing(source, observerLocation, leftMs, rightMs, thre
   return chooseCloserToThreshold(leftObs, rightObs, threshold);
 }
 
-function computeTransitMetrics(source, observerLocation, startMs, endMs) {
+// A local maximum can lie between two samples below the mask. Only refine
+// candidate peaks, each bracket spanning at most two coarse steps.
+function refinePeak(source, observer, left, right) {
+  let low = left.timestamp;
+  let high = right.timestamp;
+  let best = left.elevation > right.elevation ? left : right;
+  function sample(time) {
+    const obs = getObservedElevation(source, observer, time);
+    if (!obs) throw new Error('Satellite propagation failed during peak search');
+    if (obs.elevation > best.elevation) best = obs;
+    return obs;
+  }
+  while (high - low > 6) {
+    const third = Math.floor((high - low) / 3);
+    const a = sample(low + third);
+    const b = sample(high - third);
+    if (a.elevation < b.elevation) low = a.timestamp;
+    else high = b.timestamp;
+  }
+  for (let time = low; time <= high; time += 1) sample(time);
+  return best;
+}
+
+function computeTransitMetrics(source, observerLocation, startMs, endMs, peak) {
   const duration = Math.max(endMs - startMs, 0);
   const stepMs = Math.max(1000, Math.min(5000, Math.floor(duration / 120) || 1000));
   let current = startMs;
-  let maxElevation = Number.NEGATIVE_INFINITY;
-  let apexAzimuth = 0;
-  let apexTime = null;
-  let minAzimuth = Number.POSITIVE_INFINITY;
-  let maxAzimuth = Number.NEGATIVE_INFINITY;
+  let maxElevation = peak?.elevation ?? Number.NEGATIVE_INFINITY;
+  let apexAzimuth = peak?.azimuth ?? 0;
+  let apexTime = peak?.timestamp ?? null;
+  let minAzimuth = peak?.azimuth ?? Number.POSITIVE_INFINITY;
+  let maxAzimuth = peak?.azimuth ?? Number.NEGATIVE_INFINITY;
 
   while (current <= endMs) {
     const observed = getObservedElevation(source, observerLocation, current);
@@ -1705,7 +1722,8 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
   const transits = [];
   const stepMs = TRANSIT_STEP_MS;
   let prevTime = startMs;
-  let prevObs = getObservedElevation(satrec, observerLocation, prevTime);
+  const initialObs = getObservedElevation(satrec, observerLocation, prevTime);
+  let prevObs = initialObs;
   let iterations = 0;
   let terminationReason = 'windowEnded';
   let lastScanTime = startMs;
@@ -1715,14 +1733,27 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
   if (windowsOnly && steps > maxIterations) {
     throw new RangeError('Ground search iteration limit exceeded');
   }
-  let inTransit = Boolean(prevObs && prevObs.elevation >= minElevation);
-  let transitStart = inTransit ? startMs : null;
+  let beforePrev = null;
+  let entry = null;
 
-  function finishTransit(end) {
+  function finishTransit(rise, fall, peak) {
+    const first = rise ? rise[1] : initialObs;
+    const last = fall ? fall[0] : prevObs;
+    // When at most one step separates the visible samples, the old 250 ms
+    // crossing tolerance can consume most of a pass.
+    const short = last.timestamp - first.timestamp <= stepMs;
+    const crossing = pair => refineElevationCrossing(
+      satrec, observerLocation, pair[0], pair[1], minElevation, short ? 1 : 250,
+    );
+    const startObs = rise ? crossing(rise) : first;
+    const endObs = fall ? crossing(fall) : last;
+    const transitStart = startObs.timestamp;
+    const end = endObs.timestamp;
     if (windowsOnly) {
       transits.push([transitStart, end]);
     } else {
-      const metrics = computeTransitMetrics(satrec, observerLocation, transitStart, end);
+      if (short && !peak) peak = refinePeak(satrec, observerLocation, startObs, endObs);
+      const metrics = computeTransitMetrics(satrec, observerLocation, transitStart, end, peak);
       transits.push({ start: transitStart, end, ...metrics, duration: end - transitStart });
     }
   }
@@ -1736,27 +1767,35 @@ function searchTransits(satrec, observerLocation, startMs, endMs, minElevation, 
       break;
     }
 
-    if (!inTransit && prevObs.elevation < minElevation && currentObs.elevation >= minElevation) {
-      const entryObs = refineElevationCrossing(satrec, observerLocation, prevTime, currentTime, minElevation);
-      transitStart = entryObs ? entryObs.timestamp : currentTime;
-      inTransit = true;
+    const wasVisible = prevObs.elevation >= minElevation;
+    const visible = currentObs.elevation >= minElevation;
+    if (!wasVisible && visible) {
+      entry = [prevObs, currentObs];
+    } else if (wasVisible && !visible) {
+      finishTransit(entry, [prevObs, currentObs]);
+      entry = null;
+    } else if (!visible) {
+      const rising = !beforePrev || beforePrev.elevation < prevObs.elevation;
+      const falling = prevObs.elevation >= currentObs.elevation;
+      // Include one-sided peaks at either edge of the requested interval.
+      if ((rising && falling) || (!falling && currentTime === endMs)) {
+        const left = falling && beforePrev ? beforePrev : prevObs;
+        const peak = refinePeak(satrec, observerLocation, left, currentObs);
+        if (peak.elevation >= minElevation) {
+          finishTransit([left, peak], [peak, currentObs], peak);
+        }
+      }
     }
 
-    if (inTransit && prevObs.elevation >= minElevation && currentObs.elevation < minElevation) {
-      const exitObs = refineElevationCrossing(satrec, observerLocation, prevTime, currentTime, minElevation);
-      finishTransit(exitObs ? exitObs.timestamp : currentTime);
-      inTransit = false;
-      transitStart = null;
-    }
-
+    beforePrev = prevObs;
     prevTime = currentTime;
     prevObs = currentObs;
     iterations += 1;
   }
 
   // Only the actual query boundary may clip a still-open pass.
-  if (inTransit && prevTime === endMs) {
-    finishTransit(endMs);
+  if (prevTime === endMs && prevObs.elevation >= minElevation) {
+    finishTransit(entry, null);
   }
   if (windowsOnly && prevTime < endMs) {
     throw new Error('Satellite propagation failed during ground visibility search');

@@ -29,6 +29,49 @@ function lookAngles(source, observer, time) {
   };
 }
 
+// Both coarse samples can be below the threshold even for a real pass.
+test.each([
+  [-15000, 15000], [-2500, 27500], [-27500, 32500], [-73000, 87000],
+])('R-06: ISS above 74 degrees between samples from %i to %i ms', (left, right) => {
+  const args = [iss, station, overhead + left, overhead + right, 74];
+  const passes = api.findTransits(...args);
+  expect(passes).toHaveLength(1);
+  const [pass] = passes;
+  for (const [time, sign] of [[pass.start, 1], [pass.end, -1]]) {
+    expect((lookAngles(iss, station, time - 10).elevation - 74) * sign).toBeLessThan(0);
+    expect((lookAngles(iss, station, time + 10).elevation - 74) * sign).toBeGreaterThan(0);
+  }
+  expect(pass.maxElevation).toBeCloseTo(74.478995, 5);
+  expect(Math.abs(pass.apexTime - overhead - 2507)).toBeLessThan(5);
+  expect(api.findTransitsDebug(...args).transits).toEqual(passes);
+});
+
+test('R-06: an off-center subsecond pass survives and a near miss stays empty', () => {
+  const args = [iss, station, overhead - 25000, overhead + 5000];
+  const passes = api.findTransits(...args, 74.478);
+  expect(passes).toHaveLength(1);
+  expect(passes[0].duration).toBeGreaterThan(300);
+  expect(passes[0].duration).toBeLessThan(400);
+  expect(passes[0].maxElevation).toBeGreaterThan(74.478);
+  expect(api.findTransits(...args, 74.48)).toEqual([]);
+});
+
+test('R-06: a grazing horizon pass is visible through all ground search paths', () => {
+  const site = [43.75, 116.4074, 0.05];
+  const center = overhead + 77787700;
+  const args = [iss, site, center - 70000, center + 80000];
+  const windows = api.groundVisibilityWindows(...args);
+  expect(windows).toHaveLength(1);
+  const [[rise, set]] = windows;
+  expect(api.transitSegment(...args)).toMatchObject({ start: rise, end: set });
+  expect(api.findTransits(...args, 0, 1)).toEqual([api.transitSegment(...args)]);
+  expect(lookAngles(iss, site, rise - 10).elevation).toBeLessThan(0);
+  expect(lookAngles(iss, site, rise + 10).elevation).toBeGreaterThan(0);
+  expect(lookAngles(iss, site, set - 10).elevation).toBeGreaterThan(0);
+  expect(lookAngles(iss, site, set + 10).elevation).toBeLessThan(0);
+  expect(api.visibilityWindows(iss, [43.755, 116.4074, 0.05], args[2], args[3])).toEqual([]);
+});
+
 test.each([[0, false], [-90, false], [90, true], [180, true]])(
   'BUG-01: GEO visibility follows local horizon at longitude %i',
   (longitude, visible) => {
